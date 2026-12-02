@@ -30,6 +30,7 @@ export type ExtendedSettings = SystemSetting & {
   announcementDuration?: number;
   announcementAutoClose?: boolean;
   currentAccountEnabled?: boolean;
+  classesEnabled?: boolean;
   communityEnabled?: boolean;
   communityFeedEnabled?: boolean;
   communityMatchesEnabled?: boolean;
@@ -1076,6 +1077,17 @@ export default function SettingsForm({ settings }: { settings: ExtendedSettings 
                                 </div>
                                 <label className="relative inline-flex items-center cursor-pointer">
                                     <input type="checkbox" id="rankingsEnabled" name="rankingsEnabled" defaultChecked={initialSettings.rankingsEnabled} className="sr-only peer" />
+                                    <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:transition-all peer-checked:bg-[var(--color-primary)]"></div>
+                                </label>
+                            </div>
+
+                            <div className="flex items-center justify-between p-4 border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900">
+                                <div>
+                                    <Label htmlFor="classesEnabled" className="text-sm font-bold text-slate-900 dark:text-white">Módulo de Clases y Escuela</Label>
+                                    <p className="text-xs text-slate-500">Permite publicar horarios de clases, modalidades e inscripción de alumnos en la PWA.</p>
+                                </div>
+                                <label className="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="classesEnabled" name="classesEnabled" defaultChecked={initialSettings.classesEnabled !== false} className="sr-only peer" />
                                     <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:transition-all peer-checked:bg-[var(--color-primary)]"></div>
                                 </label>
                             </div>

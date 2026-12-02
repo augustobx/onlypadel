@@ -6,7 +6,7 @@ import { savePlanSuperAdmin } from "@/actions/superadmin";
 
 const FEATURE_KEYS = [
   'reservations', 'users', 'tournaments', 'rankings', 'player_categories',
-  'expenses', 'whatsapp', 'push', 'payments',
+  'expenses', 'whatsapp', 'push', 'payments', 'community', 'classes',
 ] as const;
 
 export function PlanesClient({ plans }: { plans: any[] }) {

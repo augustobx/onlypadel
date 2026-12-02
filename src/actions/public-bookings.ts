@@ -3,6 +3,8 @@
 import { prisma } from '@/lib/prisma';
 import { normalizePhoneForWhatsApp } from '@/lib/whatsapp/notifications';
 import { PENDING_BOOKING_TTL_MS } from '@/lib/bookings/constants';
+import { getActiveClubClassesForCourtDay } from '@/lib/classes/availability';
+import { doesSlotMinutesOverlapClass } from '@/lib/classes/schedule';
 
 export async function getPublicCourts() {
     try {
@@ -71,6 +73,9 @@ export async function getAvailableSlots(courtId: string, dateStr: string) {
                 endTime: { gte: startOfDay },
             },
         });
+
+        // 4b. Buscar clases activas para esta cancha y día de la semana
+        const clubClasses = await getActiveClubClassesForCourtDay(courtId, dayOfWeek);
 
         // 5. Generar grilla dinámica desde BusinessHour
         const [openHour, openMin] = businessHour.openTime.split(':').map(Number);
@@ -166,6 +171,17 @@ export async function getAvailableSlots(courtId: string, dateStr: string) {
 
             if (isBlocked) {
                 slotsData.push({ time: timeStr, status: 'BLOCKED' });
+                currentMinutes += duration;
+                continue;
+            }
+
+            // ¿Tiene una clase activa que anula el turno en ese horario?
+            const hasClass = clubClasses.some((cls) =>
+                doesSlotMinutesOverlapClass(currentMinutes, slotEndMinutes, cls)
+            );
+
+            if (hasClass) {
+                slotsData.push({ time: timeStr, status: 'CLASS' });
                 currentMinutes += duration;
                 continue;
             }

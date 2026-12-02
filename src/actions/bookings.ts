@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { normalizePhoneForWhatsApp } from '@/lib/whatsapp/notifications';
 import { z } from 'zod';
 import { PENDING_BOOKING_TTL_MS } from '@/lib/bookings/constants';
+import { findOverlappingClubClass } from '@/lib/classes/availability';
 
 const publicBookingSchema = z.object({
   courtId: z.string().min(1).max(64),
@@ -217,6 +218,11 @@ export async function createBooking(data: {
         throw new Error('SLOT_TAKEN');
       }
 
+      const overlappingClass = await findOverlappingClubClass(data.courtId, startTime, endTime, tx);
+      if (overlappingClass) {
+        throw new Error('SLOT_TAKEN_CLASS');
+      }
+
       return tx.booking.create({
         data: {
           courtId: data.courtId,
@@ -282,6 +288,9 @@ export async function createBooking(data: {
 
     return { success: true, data: { bookingId: booking.id, fee, requireDeposit } };
   } catch (error: any) {
+    if (error?.message === 'SLOT_TAKEN_CLASS') {
+      return { success: false, error: 'Este horario está reservado para clases del club.' };
+    }
     if (error?.message === 'SLOT_TAKEN') {
       return { success: false, error: 'Lo sentimos, este turno acaba de ser reservado por otra persona.' };
     }

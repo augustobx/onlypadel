@@ -3,6 +3,8 @@
 // Cruza BusinessHour + Booking + FixedBooking + CourtBlock para generar slots libres.
 
 import { prisma } from '@/lib/prisma';
+import { getActiveClubClassesForCourtDay } from '@/lib/classes/availability';
+import { doesSlotMinutesOverlapClass } from '@/lib/classes/schedule';
 
 export interface AvailableSlot {
     time: string;   // "HH:mm" inicio
@@ -58,6 +60,9 @@ export async function getAvailableSlotsForDate(
             endTime: { gte: startOfDay },
         },
     });
+
+    // 4b. Buscar clases activas para esta cancha y día
+    const clubClasses = await getActiveClubClassesForCourtDay(courtId, dayOfWeek);
 
     // 5. Generar la grilla de slots
     const [openHour, openMin] = businessHour.openTime.split(':').map(Number);
@@ -134,6 +139,16 @@ export async function getAvailableSlotsForDate(
         });
 
         if (isBlocked) {
+            currentMinutes += duration;
+            continue;
+        }
+
+        // ¿Tiene una clase activa en ese horario?
+        const hasClass = clubClasses.some((cls) =>
+            doesSlotMinutesOverlapClass(currentMinutes, slotEndMinutes, cls)
+        );
+
+        if (hasClass) {
             currentMinutes += duration;
             continue;
         }

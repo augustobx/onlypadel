@@ -16,6 +16,7 @@ export default function LoginUsuarioPage() {
     const [loading, setLoading] = useState(false);
     const [passkeyLoading, setPasskeyLoading] = useState(false);
     const [passkeysSupported, setPasskeysSupported] = useState(false);
+    const [nextPath, setNextPath] = useState('/');
     const router = useRouter();
 
     useEffect(() => {
@@ -24,6 +25,12 @@ export default function LoginUsuarioPage() {
             'PublicKeyCredential' in window &&
             !!navigator.credentials
         );
+        if (typeof window !== 'undefined') {
+            const param = new URLSearchParams(window.location.search).get('next') || '/';
+            if (param.startsWith('/') && !param.startsWith('//')) {
+                setNextPath(param);
+            }
+        }
     }, []);
 
     async function handlePasskeyLogin() {
@@ -55,7 +62,7 @@ export default function LoginUsuarioPage() {
                 return;
             }
 
-            router.push('/');
+            router.push(nextPath);
             router.refresh();
         } catch (err) {
             const name = err instanceof DOMException ? err.name : '';
@@ -79,7 +86,7 @@ export default function LoginUsuarioPage() {
         const result = await loginUser(formData);
 
         if (result.success) {
-            router.push('/');
+            router.push(nextPath);
             router.refresh();
         } else {
             setError(result.error || 'Credenciales inválidas.');

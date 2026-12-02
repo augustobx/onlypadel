@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { BadgeCheck, BarChart3, CalendarDays, CalendarSearch, Trophy, User, Users2 } from 'lucide-react';
+import { BadgeCheck, BarChart3, CalendarDays, CalendarSearch, GraduationCap, Trophy, User, Users2 } from 'lucide-react';
 import CategoryRequiredModal from '@/components/CategoryRequiredModal';
 
 type PublicNavbarSettings = {
@@ -13,6 +13,7 @@ type PublicNavbarSettings = {
   splashLogo?: string | null;
   tournamentsEnabled?: boolean;
   rankingsEnabled?: boolean;
+  classesEnabled?: boolean;
   usersModuleEnabled?: boolean;
   playerCategoriesEnabled?: boolean;
   communityEnabled?: boolean;
@@ -80,6 +81,15 @@ export default function PublicNavbar({
               >
                 <Trophy className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span className="hidden sm:inline">Torneos</span>
+              </Link>
+            )}
+            {sysSettings?.classesEnabled && (
+              <Link
+                href="/clases"
+                className="flex items-center gap-1.5 rounded-full bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800/60 px-3 py-1.5 text-xs sm:text-sm font-bold text-cyan-800 dark:text-cyan-300 transition-all hover:bg-cyan-100 dark:hover:bg-cyan-900/60 active:scale-95"
+              >
+                <GraduationCap className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                <span className="hidden sm:inline">Clases</span>
               </Link>
             )}
             {sysSettings?.usersModuleEnabled && (

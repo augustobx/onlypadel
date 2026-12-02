@@ -99,6 +99,16 @@ enum OpenMatchStatus {
   COMPLETED
 }
 
+enum ClassEnrollmentStatus {
+  ACTIVE
+  CANCELLED
+}
+
+enum ClassEnrollmentSource {
+  ADMIN
+  PWA
+}
+
 // ==========================================
 // PLATAFORMA SAAS ONLYPADEL
 // ==========================================
@@ -152,6 +162,11 @@ model Tenant {
   communityNotifications    CommunityNotification[]
   openMatches               OpenMatch[]
   openMatchPlayers          OpenMatchPlayer[]
+
+  // Classes
+  classPlans                ClassPlan[]
+  clubClasses               ClubClass[]
+  classEnrollments          ClassEnrollment[]
 
   @@index([status, createdAt], map: "Tenant_status_createdAt_idx")
   @@map("tenant")
@@ -439,6 +454,9 @@ model User {
   createdOpenMatches        OpenMatch[]                @relation("OpenMatchCreator")
   joinedOpenMatches         OpenMatchPlayer[]
 
+  // Classes
+  classEnrollments          ClassEnrollment[]
+
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade, map: "User_tenantId_fkey")
 
   createdAt DateTime @default(now())
@@ -464,6 +482,7 @@ model Court {
   blocks            CourtBlock[]
   businessHours     BusinessHour[]
   tournamentMatches TournamentMatch[]
+  clubClasses       ClubClass[]
   tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade, map: "Court_tenantId_fkey")
 
   createdAt DateTime @default(now())
@@ -872,6 +891,7 @@ model SystemSetting {
   notifyAdmin          Boolean @default(true)
   tournamentsEnabled   Boolean @default(true)
   rankingsEnabled      Boolean @default(true)
+  classesEnabled       Boolean @default(true)
   communityEnabled        Boolean @default(false)
   communityFeedEnabled    Boolean @default(false)
   communityMatchesEnabled Boolean @default(false)
@@ -1084,4 +1104,77 @@ model OpenMatchPlayer {
   @@unique([tenantId, matchId, userId], map: "OpenMatchPlayer_tenant_match_user_key")
   @@index([tenantId, userId], map: "OpenMatchPlayer_tenant_user_idx")
   @@map("openmatchplayer")
+}
+
+// ==========================================
+// MÓDULO DE CLASES Y ESCUELA
+// ==========================================
+model ClassPlan {
+  id             String   @id @default(uuid())
+  tenantId       String   @default("")
+  name           String   @db.VarChar(120)
+  classesPerWeek Int      @default(1)
+  price          Decimal  @default(0) @db.Decimal(10, 2)
+  description    String?  @db.Text
+  displayOrder   Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade, map: "ClassPlan_tenantId_fkey")
+  enrollments ClassEnrollment[]
+
+  @@index([tenantId, isActive, displayOrder], map: "ClassPlan_tenant_active_order_idx")
+  @@map("classplan")
+}
+
+model ClubClass {
+  id               String   @id @default(uuid())
+  tenantId         String   @default("")
+  courtId          String
+  title            String   @db.VarChar(160)
+  description      String?  @db.Text
+  coachName        String?  @db.VarChar(120)
+  level            String?  @db.VarChar(60)
+  dayOfWeek        Int      // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
+  startTime        String   @db.VarChar(10) // "HH:mm"
+  endTime          String   @db.VarChar(10) // "HH:mm"
+  maxCapacity      Int      @default(4)
+  isActive         Boolean  @default(true)
+  isEnrollmentOpen Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade, map: "ClubClass_tenantId_fkey")
+  court       Court             @relation(fields: [courtId], references: [id], onDelete: Restrict, map: "ClubClass_courtId_fkey")
+  enrollments ClassEnrollment[]
+
+  @@index([tenantId, courtId, dayOfWeek, isActive], map: "ClubClass_tenant_court_day_active_idx")
+  @@index([tenantId, isActive, dayOfWeek, startTime], map: "ClubClass_tenant_active_day_time_idx")
+  @@map("clubclass")
+}
+
+model ClassEnrollment {
+  id          String                @id @default(uuid())
+  tenantId    String                @default("")
+  classId     String
+  userId      String
+  planId      String?
+  status      ClassEnrollmentStatus @default(ACTIVE)
+  source      ClassEnrollmentSource @default(ADMIN)
+  notes       String?               @db.Text
+  enrolledAt  DateTime              @default(now())
+  cancelledAt DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade, map: "ClassEnrollment_tenantId_fkey")
+  clubClass ClubClass  @relation(fields: [classId], references: [id], onDelete: Cascade, map: "ClassEnrollment_classId_fkey")
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "ClassEnrollment_userId_fkey")
+  plan      ClassPlan? @relation(fields: [planId], references: [id], onDelete: SetNull, map: "ClassEnrollment_planId_fkey")
+
+  @@unique([tenantId, classId, userId], map: "ClassEnrollment_tenant_class_user_key")
+  @@index([tenantId, classId, status], map: "ClassEnrollment_tenant_class_status_idx")
+  @@index([tenantId, userId, status], map: "ClassEnrollment_tenant_user_status_idx")
+  @@map("classenrollment")
 }

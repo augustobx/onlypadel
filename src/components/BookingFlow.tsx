@@ -804,7 +804,8 @@ export default function BookingFlow({ courts, sysSettings, session, today }: { c
                               <span className="text-[10px] uppercase tracking-wider mt-0.5 opacity-80">
                                 {isAvailable ? (isSelected ? 'Seleccionado' : 'Disponible') :
                                   slot.status === 'FIXED' ? 'Abono Fijo' :
-                                    slot.status === 'BLOCKED' ? 'Cancha Cerrada' : 'Ocupado'}
+                                    slot.status === 'CLASS' ? 'Clase' :
+                                      slot.status === 'BLOCKED' ? 'Cancha Cerrada' : 'Ocupado'}
                               </span>
                               {!isAvailable && (
                                 <Lock className="absolute -right-2 -bottom-2 w-10 h-10 text-slate-400/30 opacity-50" />

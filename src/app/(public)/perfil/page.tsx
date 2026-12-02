@@ -6,8 +6,9 @@ import { prisma } from "@/lib/prisma";
 import PublicNavbar from "@/components/PublicNavbar";
 import { 
   Trophy, CalendarDays, LogOut, Medal, CalendarClock, Phone, IdCard, 
-  ChevronRight, Swords, Clock, BadgeCheck, Sparkles, FileText, ArrowDownLeft, ArrowUpRight, Settings
+  ChevronRight, Swords, Clock, BadgeCheck, Sparkles, FileText, ArrowDownLeft, ArrowUpRight, Settings, GraduationCap
 } from "lucide-react";
+import { DAY_NAMES_ES } from "@/lib/classes/schedule";
 import Link from "next/link";
 import Image from "next/image";
 import { getReadableForeground, normalizeHexColor, getThemeColors } from "@/lib/color";
@@ -25,7 +26,7 @@ export default async function PerfilPage() {
     const secondaryColor = themeColors.secondary;
 
     // Cargar asignación de categoría oficial del jugador
-    const [categoryAssignment, userCategoryLevel, bookings, teams, userProfile] = await Promise.all([
+    const [categoryAssignment, userCategoryLevel, bookings, teams, userProfile, classEnrollments] = await Promise.all([
         prisma.playerCategoryAssignment.findFirst({
             where: { userId: session.id },
             include: { level: true }
@@ -55,7 +56,17 @@ export default async function PerfilPage() {
         prisma.user.findUnique({
             where: { id: session.id },
             select: { avatarUrl: true, bio: true, preferredPosition: true, lookingForPartner: true, availableDays: true, availableTimeSlot: true }
-        })
+        }),
+        settings?.classesEnabled
+            ? prisma.classEnrollment.findMany({
+                where: { userId: session.id, status: 'ACTIVE', clubClass: { isActive: true } },
+                include: {
+                    plan: { select: { name: true, price: true } },
+                    clubClass: { include: { court: { select: { name: true } } } },
+                },
+                orderBy: { enrolledAt: 'asc' },
+            })
+            : Promise.resolve([]),
     ]);
 
     const isCommunityEnabled = Boolean((settings as any)?.communityEnabled);
@@ -416,6 +427,60 @@ export default async function PerfilPage() {
                             </div>
                         )}
                     </div>
+
+                    {/* SECCIÓN CLASES */}
+                    {settings?.classesEnabled && (
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h3 className="font-black text-slate-900 dark:text-white flex items-center gap-2 text-base">
+                                    <GraduationCap className="w-5 h-5 text-cyan-500" /> Mis Clases
+                                </h3>
+                                <Link href="/clases" className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline">
+                                    Ver clases y cupos →
+                                </Link>
+                            </div>
+
+                            {classEnrollments.length === 0 ? (
+                                <Link
+                                    href="/clases"
+                                    className="block bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl text-center border border-slate-200/80 dark:border-slate-700/60 hover:border-cyan-400 transition-colors"
+                                >
+                                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                                        No estás inscripto en clases. Tocá acá para ver horarios con cupos libres.
+                                    </p>
+                                </Link>
+                            ) : (
+                                <div className="space-y-2.5">
+                                    {classEnrollments.map((enr) => (
+                                        <Link
+                                            key={enr.id}
+                                            href="/clases"
+                                            className="block p-4 rounded-2xl border bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-cyan-400 transition-all shadow-sm"
+                                        >
+                                            <div className="flex justify-between items-start mb-1.5">
+                                                <h4 className="font-bold text-slate-900 dark:text-white text-sm">
+                                                    {enr.clubClass.title}
+                                                </h4>
+                                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300">
+                                                    {DAY_NAMES_ES[enr.clubClass.dayOfWeek]}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                                <span>
+                                                    {enr.clubClass.startTime} - {enr.clubClass.endTime} hs · {enr.clubClass.court.name}
+                                                </span>
+                                                {enr.plan && (
+                                                    <span className="font-bold text-cyan-700 dark:text-cyan-300">
+                                                        {enr.plan.name}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* SECCIÓN 2: MIS TORNEOS */}
                     <div className="space-y-3">

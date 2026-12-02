@@ -8,7 +8,7 @@ import { logoutAdmin } from '@/actions/auth';
 import { 
   LayoutDashboard, Calendar, MapPin, CreditCard, Settings, Menu, X, LogOut, 
   Trophy, ClipboardList, CalendarDays, Users, BarChart3, BadgeCheck, ExternalLink,
-  Sparkles, Coffee, DollarSign, FileText, MessageSquare
+  Sparkles, Coffee, DollarSign, FileText, MessageSquare, GraduationCap
 } from 'lucide-react';
 
 interface NavSection {
@@ -31,6 +31,7 @@ const navSections: NavSection[] = [
       { name: 'Caja Diaria', icon: DollarSign, href: '/admin/caja', feature: 'reservations', badge: 'Arqueo' },
       { name: 'Cantina & POS', icon: Coffee, href: '/admin/cantina', feature: 'reservations' },
       { name: 'Abonos Fijos', icon: CalendarDays, href: '/admin/abonos', feature: 'reservations' },
+      { name: 'Clases & Escuela', icon: GraduationCap, href: '/admin/clases', feature: 'classes', badge: 'Mapa' },
       { name: 'Historial', icon: ClipboardList, href: '/admin/history', feature: 'reservations' },
     ]
   },

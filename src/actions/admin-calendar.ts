@@ -10,6 +10,8 @@ import { publishReleasedShift, removeReleasedShift } from '@/actions/released-sh
 import bcrypt from 'bcryptjs';
 import { normalizePhoneNumber } from '@/lib/phone';
 import { VALID_CATEGORIES } from '@/lib/tournaments/category-rules';
+import { findOverlappingClubClass, getActiveClubClassesForCourtDay } from '@/lib/classes/availability';
+import { doesSlotMinutesOverlapClass } from '@/lib/classes/schedule';
 
 export async function getAdminCalendarData(courtId: string, dateStr: string) {
     try {
@@ -72,6 +74,8 @@ export async function getAdminCalendarData(courtId: string, dateStr: string) {
                     endTime: { gte: startOfD },
                 },
             });
+
+            const clubClasses = await getActiveClubClassesForCourtDay(court.id, dayOfWeek);
 
             const slots = [];
             if (businessHour) {
@@ -142,6 +146,11 @@ export async function getAdminCalendarData(courtId: string, dateStr: string) {
                         return slotStartTime < cbEnd && slotEndTime > cbStart;
                     });
 
+                    // Buscar clases activas que se solapen
+                    const matchingClass = clubClasses.find(cls =>
+                        doesSlotMinutesOverlapClass(currentMinutes, slotEndMins, cls)
+                    );
+
                     let finalStatus = 'FREE';
                     let finalBooking: any = null;
                     let isReleasedShift = false;
@@ -166,6 +175,24 @@ export async function getAdminCalendarData(courtId: string, dateStr: string) {
                     } else if (block) {
                         finalStatus = 'BLOCKED';
                         finalBooking = { id: block.id, user: { name: block.reason || 'Bloqueo' } };
+                    } else if (matchingClass) {
+                        finalStatus = 'CLASS';
+                        finalBooking = {
+                            id: matchingClass.id,
+                            isClass: true,
+                            classId: matchingClass.id,
+                            title: matchingClass.title,
+                            coachName: matchingClass.coachName,
+                            enrolledCount: matchingClass._count.enrollments,
+                            maxCapacity: matchingClass.maxCapacity,
+                            isEnrollmentOpen: matchingClass.isEnrollmentOpen,
+                            user: {
+                                name: matchingClass.title,
+                                phone: matchingClass.coachName
+                                    ? `Prof. ${matchingClass.coachName} · ${matchingClass._count.enrollments}/${matchingClass.maxCapacity}`
+                                    : `${matchingClass._count.enrollments}/${matchingClass.maxCapacity} cupos`,
+                            },
+                        };
                     } else if (isFixedReleasedToday) {
                         finalStatus = 'FREE';
                         isReleasedShift = true;
@@ -372,6 +399,16 @@ export async function createAdminBooking(data: {
             baseEndTime.setDate(baseEndTime.getDate() + 1);
         }
         const status = data.type === 'BLOQUEO' ? 'BLOCKED' : data.type === 'FIJO' ? 'FIXED' : 'CONFIRMED';
+
+        if (data.type !== 'BLOQUEO') {
+            const overlappingClass = await findOverlappingClubClass(data.courtId, baseStartTime, baseEndTime);
+            if (overlappingClass) {
+                return {
+                    success: false,
+                    error: `Ese horario está reservado para la clase "${overlappingClass.title}". Podés gestionarla desde el módulo Clases.`,
+                };
+            }
+        }
 
         // Obtenemos la cancha para asegurar el tenantId
         const court = await prisma.court.findUnique({ where: { id: data.courtId } });
@@ -602,6 +639,15 @@ export async function rescheduleAdminBooking(data: {
 
         if (block) {
             return { success: false, error: 'La cancha está bloqueada en ese horario.' };
+        }
+
+        // 3. Validar colisión con clases activas
+        const overlappingClass = await findOverlappingClubClass(data.newCourtId, newStartTime, newEndTime);
+        if (overlappingClass) {
+            return {
+                success: false,
+                error: `Ese horario está reservado para la clase "${overlappingClass.title}".`,
+            };
         }
 
         const newSlotKey = `${data.newCourtId}:${newStartTime.toISOString()}`;

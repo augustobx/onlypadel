@@ -5,7 +5,7 @@ import { resolveTenantContext } from '@/lib/tenant-context';
 
 export const FEATURE_KEYS = [
   'reservations', 'users', 'tournaments', 'rankings', 'player_categories',
-  'expenses', 'whatsapp', 'push', 'payments', 'community',
+  'expenses', 'whatsapp', 'push', 'payments', 'community', 'classes',
 ] as const;
 export type FeatureKey = typeof FEATURE_KEYS[number];
 

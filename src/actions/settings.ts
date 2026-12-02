@@ -15,7 +15,7 @@ export async function getSettings() {
                 clubName: true, contactPhone: true, apiPhone: true, courtPhone: true, reservationFee: true,
                 sportEmoji: true, topbarName: true, pwaEnabled: true, autoWhatsapp: true,
                 requireDeposit: true, reservationsEnabled: true, whatsappReservations: true,
-                notifyAdmin: true, tournamentsEnabled: true, rankingsEnabled: true, usersModuleEnabled: true,
+                notifyAdmin: true, tournamentsEnabled: true, rankingsEnabled: true, classesEnabled: true, usersModuleEnabled: true,
                 communityEnabled: true,
                 communityFeedEnabled: true,
                 communityMatchesEnabled: true,
@@ -64,10 +64,10 @@ export async function getSettings() {
             : true;
         const requireLoginToBook = customMap['require_login_to_book'] === 'true';
 
-        const [reservations, users, tournaments, rankings, playerCategories, whatsapp, communityFeature] = await Promise.all([
+        const [reservations, users, tournaments, rankings, playerCategories, whatsapp, communityFeature, classesFeature] = await Promise.all([
             hasTenantFeature('reservations'), hasTenantFeature('users'), hasTenantFeature('tournaments'),
             hasTenantFeature('rankings'), hasTenantFeature('player_categories'), hasTenantFeature('whatsapp'),
-            hasTenantFeature('community'),
+            hasTenantFeature('community'), hasTenantFeature('classes'),
         ]);
         return {
             ...settings,
@@ -94,6 +94,7 @@ export async function getSettings() {
             usersModuleEnabled: settings.usersModuleEnabled && users,
             tournamentsEnabled: settings.tournamentsEnabled && tournaments,
             rankingsEnabled: settings.rankingsEnabled && rankings,
+            classesEnabled: (settings.classesEnabled ?? true) && classesFeature,
             playerCategoriesEnabled: playerCategories,
             whatsappReservations: settings.whatsappReservations && whatsapp,
             communityEnabled: (settings.communityEnabled ?? false) && communityFeature,
@@ -118,6 +119,7 @@ export async function updateSystemSettings(formData: FormData) {
         const notifyAdmin = formData.get("notifyAdmin") === "on";
         const tournamentsEnabled = formData.get("tournamentsEnabled") === "on";
         const rankingsEnabled = formData.get("rankingsEnabled") === "on";
+        const classesEnabled = formData.get("classesEnabled") === "on";
         const usersModuleEnabled = formData.get("usersModuleEnabled") === "on";
         const requireDepositForRegistered = formData.get("requireDepositForRegistered") === "on";
         const clientCancellations = formData.get("clientCancellations") === "on";
@@ -182,7 +184,7 @@ export async function updateSystemSettings(formData: FormData) {
             where: { id: 1 },
             data: {
                 clubName, topbarName, contactPhone, courtPhone, apiPhone, mpAccessToken, whatsappPhoneId, whatsappToken, whatsappVerifyToken, reservationFee, sportEmoji, theme, appLayout,
-                reservationsEnabled, whatsappReservations, pwaEnabled, autoWhatsapp, requireDeposit, notifyAdmin, tournamentsEnabled, rankingsEnabled,
+                reservationsEnabled, whatsappReservations, pwaEnabled, autoWhatsapp, requireDeposit, notifyAdmin, tournamentsEnabled, rankingsEnabled, classesEnabled,
                 communityEnabled, communityFeedEnabled, communityMatchesEnabled, communityChatEnabled,
                 usersModuleEnabled, requireDepositForRegistered, clientCancellations,
                 splashLogo, splashName, splashDuration,

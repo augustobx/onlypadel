@@ -15,6 +15,7 @@ const tenantModels = new Set([
   'Post', 'PostLike', 'PostComment',
   'ChatConversation', 'ChatParticipant', 'ChatMessage',
   'CommunityNotification', 'OpenMatch', 'OpenMatchPlayer',
+  'ClassPlan', 'ClubClass', 'ClassEnrollment',
 ]);
 
 const modelFeatures: Record<string, FeatureKey> = {
@@ -28,6 +29,7 @@ const modelFeatures: Record<string, FeatureKey> = {
   Post: 'community', PostLike: 'community', PostComment: 'community',
   ChatConversation: 'community', ChatParticipant: 'community', ChatMessage: 'community',
   CommunityNotification: 'community', OpenMatch: 'community', OpenMatchPlayer: 'community',
+  ClassPlan: 'classes', ClubClass: 'classes', ClassEnrollment: 'classes',
 };
 
 const relationOwnership: Record<string, Record<string, string>> = {
@@ -54,6 +56,8 @@ const relationOwnership: Record<string, Record<string, string>> = {
   CommunityNotification: { userId: 'user' },
   OpenMatch: { creatorId: 'user', bookingId: 'booking', courtId: 'court' },
   OpenMatchPlayer: { matchId: 'openMatch', userId: 'user' },
+  ClubClass: { courtId: 'court' },
+  ClassEnrollment: { classId: 'clubClass', userId: 'user', planId: 'classPlan' },
 };
 
 const readOperations = new Set([

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { 
   format, addDays, subDays, addWeeks, subWeeks, addMonths, subMonths, 
   startOfWeek, endOfWeek, startOfMonth, endOfMonth, isSameDay, isSameMonth, parseISO
@@ -10,7 +11,7 @@ import {
   ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, MapPin, 
   Plus, User, Phone, Trash2, X, Lock, Repeat, CheckCircle2, AlertCircle, 
   Layers, Eye, Filter, Sparkles, RefreshCw, CalendarDays, LayoutGrid,
-  CheckSquare, Square
+  CheckSquare, Square, GraduationCap
 } from 'lucide-react';
 import { 
   getAdminCalendarData, getAdminCalendarWeekData, createAdminBooking, cancelAdminBooking, rescheduleAdminBooking, releaseFixedBookingOccurrence 
@@ -473,6 +474,12 @@ export default function AdminInteractiveCalendar({
             <Lock className="w-3 h-3" /> Bloqueado
           </span>
         );
+      case 'CLASS':
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-300/40">
+            <GraduationCap className="w-3 h-3" /> Clase
+          </span>
+        );
       default:
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
@@ -636,6 +643,8 @@ export default function AdminInteractiveCalendar({
                                 ? 'bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40'
                                 : slot.status === 'FIXED'
                                 ? 'bg-purple-50/70 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900/40'
+                                : slot.status === 'CLASS'
+                                ? 'bg-sky-50/70 dark:bg-sky-950/20 border-sky-200 dark:border-sky-900/40'
                                 : 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40'
                               : 'bg-slate-50/80 dark:bg-slate-800/40 border-slate-100 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                           }`}
@@ -668,7 +677,16 @@ export default function AdminInteractiveCalendar({
                             {isOccupied ? (
                               slot.booking?.id && (
                                 <div className="flex items-center gap-1">
-                                  {slot.status === 'FIXED' ? (
+                                  {slot.status === 'CLASS' ? (
+                                    <Link
+                                      href="/admin/clases"
+                                      className="h-7 px-2.5 text-xs font-bold rounded-lg border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-950/60 flex items-center gap-1 shadow-xs"
+                                      title="Gestionar en el módulo de Clases"
+                                    >
+                                      <GraduationCap className="w-3.5 h-3.5" />
+                                      <span>Ver Clase</span>
+                                    </Link>
+                                  ) : slot.status === 'FIXED' ? (
                                     <Button
                                       variant="outline"
                                       size="sm"
@@ -802,6 +820,8 @@ export default function AdminInteractiveCalendar({
                                       ? 'bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-900/60'
                                       : slot.status === 'FIXED'
                                       ? 'bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-950/70 dark:text-purple-200 dark:border-purple-900/60 hover:ring-2 hover:ring-purple-400 cursor-pointer'
+                                      : slot.status === 'CLASS'
+                                      ? 'bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/70 dark:text-sky-200 dark:border-sky-900/60'
                                       : 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-900/60'
                                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400 cursor-pointer shadow-xs'
                                 }`}
@@ -813,8 +833,13 @@ export default function AdminInteractiveCalendar({
                                 {isOccupied ? (
                                   <div className="flex items-center justify-between mt-0.5">
                                     <p className="font-bold text-[11px] truncate">
-                                      {slot.booking?.user?.name || (slot.status === 'BLOCKED' ? 'Bloqueo' : 'Turno')}
+                                      {slot.booking?.user?.name || (slot.status === 'BLOCKED' ? 'Bloqueo' : slot.status === 'CLASS' ? 'Clase' : 'Turno')}
                                     </p>
+                                    {slot.status === 'CLASS' && (
+                                      <span className="text-[9px] font-black uppercase text-sky-700 dark:text-sky-300 bg-sky-200 dark:bg-sky-900/60 px-1.5 py-0.5 rounded ml-1 shrink-0">
+                                        {slot.booking?.enrolledCount ?? 0}/{slot.booking?.maxCapacity ?? 0}
+                                      </span>
+                                    )}
                                     {slot.status === 'FIXED' && (
                                       <span className="text-[9px] font-black uppercase text-purple-700 dark:text-purple-300 bg-purple-200 dark:bg-purple-900/60 px-1.5 py-0.5 rounded ml-1 shrink-0">
                                         Liberar
