@@ -1,13 +1,15 @@
 import { getDashboardStats } from '@/actions/dashboard';
+import { getAdminPasskeys } from '@/actions/admin-passkey-auth';
 import { FEATURE_KEYS, hasTenantFeature } from '@/lib/features';
 import MobileMoreMenu from '@/components/admin-mobile/MobileMoreMenu';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MobileAdminMorePage() {
-  const [statsRes, featureStates] = await Promise.all([
+  const [statsRes, featureStates, adminPasskeys] = await Promise.all([
     getDashboardStats(),
     Promise.all(FEATURE_KEYS.map(async (key) => [key, await hasTenantFeature(key)] as const)),
+    getAdminPasskeys(),
   ]);
 
   const stats =
@@ -22,5 +24,11 @@ export default async function MobileAdminMorePage() {
 
   const enabledFeatures = featureStates.filter(([, enabled]) => enabled).map(([key]) => key);
 
-  return <MobileMoreMenu stats={stats} enabledFeatures={enabledFeatures} />;
+  return (
+    <MobileMoreMenu
+      stats={stats}
+      enabledFeatures={enabledFeatures}
+      adminPasskeys={adminPasskeys}
+    />
+  );
 }

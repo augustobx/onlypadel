@@ -5,6 +5,7 @@ import { getTenantBranding } from '@/lib/branding';
 import { buildThemeCssVars } from '@/lib/color';
 import { FEATURE_KEYS, hasTenantFeature } from '@/lib/features';
 import MobileAdminShell from '@/components/admin-mobile/MobileAdminShell';
+import AdminPasskeyEnrollmentPrompt from '@/components/admin/AdminPasskeyEnrollmentPrompt';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +51,7 @@ export default async function MobileAdminLayout({
       className={branding.themeClass}
       style={cssVars as React.CSSProperties}
     >
+      <AdminPasskeyEnrollmentPrompt clubName={branding.topbarName || branding.clubName} />
       <MobileAdminShell
         clubName={branding.topbarName || branding.clubName}
         clubLogo={branding.clubLogo}

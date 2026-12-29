@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { loginAdmin } from '@/actions/auth';
+import {
+  beginAdminPasskeyAuthentication,
+  finishAdminPasskeyAuthentication,
+} from '@/actions/admin-passkey-auth';
+import { client } from '@passwordless-id/webauthn';
 import type { TenantBranding } from '@/lib/branding';
 import BrandBackground from '@/components/BrandBackground';
 import { NanoLabsMark } from '@/components/intro/NanoLabsMark';
@@ -12,13 +17,15 @@ import { crearCielo } from '@/components/intro/escena/cielo';
 import { crearEscena, type Escena, type Fase } from '@/components/intro/escena/particulas';
 import '@/components/intro/base.css';
 import '@/components/intro/login.css';
-import { Lock, User, Loader2 } from 'lucide-react';
+import { Fingerprint, Lock, User, Loader2 } from 'lucide-react';
 
 const FASES: Fase[] = ['caos', 'isotipo', 'producto'];
 
 export default function AdminLoginClient({ branding }: { branding: TenantBranding }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [passkeysSupported, setPasskeysSupported] = useState(false);
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [fase, setFase] = useState<Fase>('caos');
@@ -34,6 +41,15 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
     Boolean(branding.loginBgImage || branding.appBgImage);
 
   const hasClubLogo = /^(https?:\/\/|\/|data:image\/)/i.test(branding.clubLogo || '');
+
+  useEffect(() => {
+    setPasskeysSupported(
+      typeof window !== 'undefined' &&
+        window.isSecureContext &&
+        'PublicKeyCredential' in window &&
+        !!navigator.credentials
+    );
+  }, []);
 
   useEffect(() => {
     if (isClubBlurred) return;
@@ -61,6 +77,69 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
     };
   }, [isClubBlurred]);
 
+  function redirectAfterLogin() {
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+    const prefersDesktop =
+      typeof window !== 'undefined' &&
+      window.sessionStorage.getItem('onlypadel_admin_view') === 'desktop';
+    const targetUrl = isMobileViewport && !prefersDesktop ? '/admin/m' : '/admin/dashboard';
+    // Navegación completa para asegurar que el navegador cargue /admin/manifest.webmanifest
+    // y el Service Worker /admin/sw.js con scope aislado /admin/.
+    window.location.assign(targetUrl);
+  }
+
+  async function handlePasskeyLogin() {
+    setPasskeyLoading(true);
+    setError('');
+
+    try {
+      const start = await beginAdminPasskeyAuthentication();
+      if (!start.success) {
+        if (start.suspended) {
+          router.push('/suspendido');
+          return;
+        }
+        setError(start.error);
+        return;
+      }
+
+      const authentication = await client.authenticate({
+        challenge: start.challenge,
+        domain: start.rpId,
+        allowCredentials: start.allowCredentials,
+        hints: ['client-device'],
+        userVerification: 'required',
+        timeout: 60_000,
+      });
+
+      const result = await finishAdminPasskeyAuthentication(
+        start.challengeId,
+        authentication
+      );
+
+      if (!result.success) {
+        if (result.suspended) {
+          router.push('/suspendido');
+          return;
+        }
+        setError(result.error);
+        return;
+      }
+
+      redirectAfterLogin();
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'AbortError') {
+        setError('Ingreso biométrico cancelado o sin llave admin registrada en este dispositivo.');
+      } else {
+        console.error('Admin passkey login error:', err);
+        setError('No se pudo usar la biometría. Podés ingresar con tu usuario y contraseña.');
+      }
+    } finally {
+      setPasskeyLoading(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
@@ -73,14 +152,7 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
     const result = await loginAdmin(formData);
 
     if (result.success) {
-      const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
-      const prefersDesktop =
-        typeof window !== 'undefined' &&
-        window.sessionStorage.getItem('onlypadel_admin_view') === 'desktop';
-      const targetUrl = isMobileViewport && !prefersDesktop ? '/admin/m' : '/admin/dashboard';
-      // Navegación completa para asegurar que el navegador cargue /admin/manifest.webmanifest
-      // y el Service Worker /admin/sw.js con scope aislado /admin/.
-      window.location.assign(targetUrl);
+      redirectAfterLogin();
     } else if (result.suspended) {
       router.push('/suspendido');
     } else {
@@ -173,7 +245,7 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || passkeyLoading}
               className="w-full font-black py-4 rounded-2xl transition-all hover:opacity-95 active:scale-[0.98] flex items-center justify-center shadow-lg disabled:opacity-60"
               style={{
                 backgroundColor: branding.primaryColor,
@@ -188,6 +260,25 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
                 'Ingresar al Panel'
               )}
             </button>
+
+            {passkeysSupported && (
+              <button
+                type="button"
+                onClick={handlePasskeyLogin}
+                disabled={passkeyLoading || loading}
+                className="w-full py-3.5 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 font-bold text-sm transition-all hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {passkeyLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Verificando biometría...
+                  </>
+                ) : (
+                  <>
+                    <Fingerprint className="w-4 h-4" /> Ingresar con Face ID / biometría
+                  </>
+                )}
+              </button>
+            )}
           </form>
         </div>
 
@@ -346,7 +437,7 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
             <button
               type="submit"
               className="bhi-boton bhi-boton--primario"
-              disabled={loading}
+              disabled={loading || passkeyLoading}
             >
               {loading ? (
                 <span className="bhi-girando" aria-hidden="true" />
@@ -355,6 +446,23 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
               )}
               {loading ? 'Ingresando…' : 'Ingresar al Panel'}
             </button>
+
+            {passkeysSupported && (
+              <button
+                type="button"
+                onClick={handlePasskeyLogin}
+                disabled={passkeyLoading || loading}
+                className="bhi-boton bhi-boton--secundario"
+                style={{ width: '100%', height: '44px', marginTop: '10px' }}
+              >
+                {passkeyLoading ? (
+                  <span className="bhi-girando" aria-hidden="true" />
+                ) : (
+                  <Fingerprint className="w-[18px] h-[18px] shrink-0" />
+                )}
+                {passkeyLoading ? 'Verificando biometría…' : 'Ingresar con Face ID / biometría'}
+              </button>
+            )}
 
             <p className="bh2-seguro">
               <Icono nombre="candado" tamano={15} />

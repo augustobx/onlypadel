@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { BRANDING_SETTING_KEYS, buildBrandingFromRecords } from "@/lib/branding";
+import { getAdminPasskeys } from "@/actions/admin-passkey-auth";
+import AdminPasskeyManager from "@/components/admin/AdminPasskeyManager";
 import SettingsForm from "./SettingsForm";
 
 const OPERATIONAL_KEYS = [
@@ -36,11 +38,14 @@ export default async function SettingsPage() {
     });
   }
 
-  const customSettings = await prisma.setting.findMany({
-    where: {
-      key: { in: [...BRANDING_SETTING_KEYS, ...OPERATIONAL_KEYS] },
-    },
-  });
+  const [customSettings, adminPasskeys] = await Promise.all([
+    prisma.setting.findMany({
+      where: {
+        key: { in: [...BRANDING_SETTING_KEYS, ...OPERATIONAL_KEYS] },
+      },
+    }),
+    getAdminPasskeys(),
+  ]);
   const customMap = Object.fromEntries(customSettings.map((s) => [s.key, s.value]));
   const branding = buildBrandingFromRecords(settings, customMap);
 
@@ -81,6 +86,10 @@ export default async function SettingsPage() {
       </div>
 
       <SettingsForm settings={enrichedSettings} />
+
+      <div className="pt-2">
+        <AdminPasskeyManager initialPasskeys={adminPasskeys} />
+      </div>
     </div>
   );
 }

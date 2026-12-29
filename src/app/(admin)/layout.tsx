@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AdminSidebar from "@/components/AdminSidebar";
 import MobileAutoRedirect from "@/components/admin-mobile/MobileAutoRedirect";
+import AdminPasskeyEnrollmentPrompt from "@/components/admin/AdminPasskeyEnrollmentPrompt";
 import { getAdminSession } from "@/lib/admin-auth";
 import { getTenantBranding } from "@/lib/branding";
 import { redirect } from "next/navigation";
@@ -59,6 +60,7 @@ export default async function AdminLayout({
       style={cssVars as React.CSSProperties}
     >
       <MobileAutoRedirect />
+      <AdminPasskeyEnrollmentPrompt clubName={clubName} />
       <AdminSidebar 
         enabledFeatures={enabledFeatures} 
         clubName={clubName}

@@ -6,13 +6,14 @@ import { useRouter } from 'next/navigation';
 import {
   DollarSign, FileText, GraduationCap, Repeat, MapPin, Users,
   CreditCard, BarChart3, BadgeCheck, Settings, MessageSquare,
-  ExternalLink, Monitor, LogOut, ClipboardList, Bell, Download, CheckCircle2
+  ExternalLink, Monitor, LogOut, ClipboardList, Bell, Download, CheckCircle2, Fingerprint, X
 } from 'lucide-react';
 import { logoutAdmin } from '@/actions/auth';
 import { useAdminPwa } from '@/hooks/useAdminPwa';
 import AdminPwaModal from '@/components/admin-pwa/AdminPwaModal';
 import FreeSlotsPosterModal from '@/components/marketing/FreeSlotsPosterModal';
 import { InstagramIcon } from '@/components/marketing/InstagramIcon';
+import AdminPasskeyManager, { type AdminPasskeyItem } from '@/components/admin/AdminPasskeyManager';
 
 interface MobileMoreMenuProps {
   stats: {
@@ -22,13 +23,15 @@ interface MobileMoreMenuProps {
     activeTournaments: number;
   };
   enabledFeatures: string[];
+  adminPasskeys?: AdminPasskeyItem[];
 }
 
-export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMenuProps) {
+export default function MobileMoreMenu({ stats, enabledFeatures, adminPasskeys = [] }: MobileMoreMenuProps) {
   const router = useRouter();
   const pwa = useAdminPwa();
   const [pwaModalOpen, setPwaModalOpen] = useState(false);
   const [posterModalOpen, setPosterModalOpen] = useState(false);
+  const [biometricsModalOpen, setBiometricsModalOpen] = useState(false);
 
   const shortcuts = [
     { href: '/admin/caja', label: 'Caja Diaria', icon: DollarSign, color: 'text-emerald-500 bg-emerald-500/10', feature: 'reservations' },
@@ -136,6 +139,42 @@ export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMen
         </span>
       </button>
 
+      {/* Tarjeta Face ID / Biometría Admin */}
+      <button
+        type="button"
+        onClick={() => setBiometricsModalOpen(true)}
+        className="w-full p-4 rounded-3xl bg-card border border-border flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.99] transition-transform"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+              adminPasskeys.length > 0
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                : 'bg-orange-500/15 text-[#F37320]'
+            }`}
+          >
+            <Fingerprint className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-black truncate">Face ID / Biometría Admin</p>
+            <p className="text-[11px] text-muted-foreground truncate">
+              {adminPasskeys.length > 0
+                ? `${adminPasskeys.length} dispositivo(s) habilitado(s)`
+                : 'Entrá al panel con huella o Face ID sin contraseña'}
+            </p>
+          </div>
+        </div>
+        <span
+          className={`px-2.5 py-1 rounded-full text-[10px] font-black shrink-0 inline-flex items-center gap-1 ${
+            adminPasskeys.length > 0
+              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              : 'bg-[var(--color-primary)] text-[var(--color-primary-foreground)]'
+          }`}
+        >
+          {adminPasskeys.length > 0 ? <><CheckCircle2 className="w-3 h-3" /> Activa</> : 'Activar'}
+        </span>
+      </button>
+
       {/* Grilla de accesos */}
       <div className="grid grid-cols-3 gap-2.5">
         {shortcuts.map((item) => {
@@ -197,6 +236,26 @@ export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMen
         open={posterModalOpen}
         onClose={() => setPosterModalOpen(false)}
       />
+
+      {biometricsModalOpen && (
+        <div
+          className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl">
+            <button
+              type="button"
+              onClick={() => setBiometricsModalOpen(false)}
+              aria-label="Cerrar"
+              className="absolute right-4 top-4 z-10 rounded-full p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <AdminPasskeyManager initialPasskeys={adminPasskeys} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
