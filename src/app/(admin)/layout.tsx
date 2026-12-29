@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title,
-    manifest: '/admin-manifest.webmanifest',
+    manifest: '/admin/manifest.webmanifest',
     icons: {
       icon: iconUrl,
       apple: iconUrl,
@@ -34,7 +34,7 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const session = await getAdminSession();
-  if (!session) redirect('/login');
+  if (!session) redirect('/admin/login');
   
   const [settings, logoSetting] = await Promise.all([
     prisma.systemSetting.findFirst({ where: { id: 1 } }),

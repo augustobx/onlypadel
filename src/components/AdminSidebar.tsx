@@ -85,7 +85,7 @@ export default function AdminSidebar({
 
   const handleLogout = async () => {
     await logoutAdmin();
-    router.push('/login');
+    router.push('/admin/login');
   };
 
   const hasLogoImage = /^(https?:\/\/|\/|data:image\/)/i.test(clubLogo);

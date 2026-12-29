@@ -81,7 +81,7 @@ export default function MobileAdminShell({
 
   const handleLogout = async () => {
     await logoutAdmin();
-    router.push('/login');
+    router.push('/admin/login');
   };
 
   return (

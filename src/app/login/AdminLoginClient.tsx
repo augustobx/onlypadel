@@ -77,7 +77,10 @@ export default function AdminLoginClient({ branding }: { branding: TenantBrandin
       const prefersDesktop =
         typeof window !== 'undefined' &&
         window.sessionStorage.getItem('onlypadel_admin_view') === 'desktop';
-      router.push(isMobileViewport && !prefersDesktop ? '/admin/m' : '/admin/dashboard');
+      const targetUrl = isMobileViewport && !prefersDesktop ? '/admin/m' : '/admin/dashboard';
+      // Navegación completa para asegurar que el navegador cargue /admin/manifest.webmanifest
+      // y el Service Worker /admin/sw.js con scope aislado /admin/.
+      window.location.assign(targetUrl);
     } else if (result.suspended) {
       router.push('/suspendido');
     } else {

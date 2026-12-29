@@ -56,6 +56,24 @@ export function useAdminPwa() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Garantizar que el documento actual apunte EXCLUSIVAMENTE al manifest del Panel Admin
+    // (evita que una navegación cliente desde / o /login deje el manifest de usuarios).
+    const manifestLinks = Array.from(document.querySelectorAll('link[rel="manifest"]')) as HTMLLinkElement[];
+    let hasAdminManifest = false;
+    for (const link of manifestLinks) {
+      if (link.getAttribute('href') === '/admin/manifest.webmanifest') {
+        hasAdminManifest = true;
+      } else {
+        link.remove();
+      }
+    }
+    if (!hasAdminManifest) {
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = '/admin/manifest.webmanifest';
+      document.head.appendChild(link);
+    }
+
     const ua = window.navigator.userAgent || '';
     const iosDevice = /iPad|iPhone|iPod/.test(ua) || (ua.includes('Mac') && 'ontouchend' in document);
     setIsIos(iosDevice);
@@ -92,7 +110,7 @@ export function useAdminPwa() {
 
     if (hasSw) {
       navigator.serviceWorker
-        .register('/sw.js')
+        .register('/admin/sw.js', { scope: '/admin/' })
         .then(async (reg) => {
           setSwRegistration(reg);
           if (hasPush) {
@@ -157,7 +175,9 @@ export function useAdminPwa() {
 
     setActionBusy(true);
     try {
-      const reg = swRegistration || (await navigator.serviceWorker.ready);
+      const reg =
+        swRegistration ||
+        (await navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }));
       setSwRegistration(reg);
 
       let key = PUBLIC_VAPID_FALLBACK;
@@ -247,7 +267,10 @@ export function useAdminPwa() {
     setActionBusy(true);
     setFeedback(null);
     try {
-      const reg = swRegistration || (await navigator.serviceWorker.ready);
+      const reg =
+        swRegistration ||
+        (await navigator.serviceWorker.getRegistration('/admin/')) ||
+        (await navigator.serviceWorker.ready);
       const subscription = await reg.pushManager.getSubscription();
       if (subscription) {
         await fetch('/api/push/unsubscribe', {
@@ -271,7 +294,10 @@ export function useAdminPwa() {
     setTesting(true);
     setFeedback(null);
     try {
-      const reg = swRegistration || (await navigator.serviceWorker.ready);
+      const reg =
+        swRegistration ||
+        (await navigator.serviceWorker.getRegistration('/admin/')) ||
+        (await navigator.serviceWorker.ready);
       const sub = await reg.pushManager.getSubscription();
       const res = await fetch('/api/push/test', {
         method: 'POST',
