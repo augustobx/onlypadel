@@ -485,6 +485,33 @@ export default function SettingsForm({ settings }: { settings: ExtendedSettings 
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="space-y-1.5">
+                  <Label htmlFor="instagramHandle" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Instagram del Club (para placas de turnos)
+                  </Label>
+                  <Input
+                    id="instagramHandle"
+                    name="instagramHandle"
+                    defaultValue={initialSettings.instagramHandle || ''}
+                    placeholder="Ej: @psppadel"
+                    className="rounded-xl"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="clubAddress" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Dirección del Club (para placas y pie de info)
+                  </Label>
+                  <Input
+                    id="clubAddress"
+                    name="clubAddress"
+                    defaultValue={initialSettings.clubAddress || ''}
+                    placeholder="Ej: Av. San Martín 1234, Ciudad"
+                    className="rounded-xl"
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="courtPhone" className="text-xs font-bold text-slate-700 dark:text-slate-300">

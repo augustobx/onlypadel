@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import AutoRefresh from "@/components/AutoRefresh";
+import FreeSlotsPosterButton from "@/components/marketing/FreeSlotsPosterButton";
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +68,7 @@ export default async function AdminDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5 relative z-10">
+          <FreeSlotsPosterButton variant="dark" label="Publicar Turnos IG" />
           <Link 
             href="/admin/calendar?view=day" 
             className="bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:opacity-90 px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm transition-all shadow-md flex items-center gap-2"

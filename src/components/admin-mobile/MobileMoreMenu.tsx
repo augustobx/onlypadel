@@ -11,6 +11,8 @@ import {
 import { logoutAdmin } from '@/actions/auth';
 import { useAdminPwa } from '@/hooks/useAdminPwa';
 import AdminPwaModal from '@/components/admin-pwa/AdminPwaModal';
+import FreeSlotsPosterModal from '@/components/marketing/FreeSlotsPosterModal';
+import { InstagramIcon } from '@/components/marketing/InstagramIcon';
 
 interface MobileMoreMenuProps {
   stats: {
@@ -26,6 +28,7 @@ export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMen
   const router = useRouter();
   const pwa = useAdminPwa();
   const [pwaModalOpen, setPwaModalOpen] = useState(false);
+  const [posterModalOpen, setPosterModalOpen] = useState(false);
 
   const shortcuts = [
     { href: '/admin/caja', label: 'Caja Diaria', icon: DollarSign, color: 'text-emerald-500 bg-emerald-500/10', feature: 'reservations' },
@@ -74,6 +77,28 @@ export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMen
           </div>
         </div>
       </div>
+
+      {/* Tarjeta Publicar Turnos Libres IG / WhatsApp */}
+      <button
+        type="button"
+        onClick={() => setPosterModalOpen(true)}
+        className="w-full p-4 rounded-3xl bg-gradient-to-r from-amber-500/15 via-pink-500/15 to-purple-600/15 border border-pink-500/30 flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.99] transition-transform"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <InstagramIcon className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-black truncate">Placa Turnos Libres (IG / WSP)</p>
+            <p className="text-[11px] text-muted-foreground truncate">
+              Armá la foto HD con el logo y los horarios libres
+            </p>
+          </div>
+        </div>
+        <span className="px-2.5 py-1 rounded-full text-[10px] font-black shrink-0 bg-gradient-to-r from-amber-500 via-pink-500 to-purple-600 text-white">
+          Crear
+        </span>
+      </button>
 
       {/* Tarjeta App Admin Instalable + Notificaciones */}
       <button
@@ -166,6 +191,11 @@ export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMen
         onClose={() => setPwaModalOpen(false)}
         clubName="Panel Admin"
         pwa={pwa}
+      />
+
+      <FreeSlotsPosterModal
+        open={posterModalOpen}
+        onClose={() => setPosterModalOpen(false)}
       />
     </div>
   );

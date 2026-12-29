@@ -10,6 +10,8 @@ import {
 import { getAdminCalendarData } from '@/actions/admin-calendar';
 import MobileBookingSheet, { type MobileCourtOption } from './MobileBookingSheet';
 import MobileSlotActionSheet, { type MobileSlotSelection } from './MobileSlotActionSheet';
+import FreeSlotsPosterModal from '@/components/marketing/FreeSlotsPosterModal';
+import { InstagramIcon } from '@/components/marketing/InstagramIcon';
 
 interface FlattenedSlot {
   courtId: string;
@@ -42,6 +44,7 @@ export default function MobileTurnsView({
     endTime?: string;
   }>({});
   const [selectedSlot, setSelectedSlot] = useState<MobileSlotSelection | null>(null);
+  const [posterOpen, setPosterOpen] = useState(false);
 
   const loadDay = useCallback(async () => {
     setLoading(true);
@@ -158,15 +161,26 @@ export default function MobileTurnsView({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={loadDay}
-          disabled={loading}
-          className="p-2 rounded-xl bg-card border border-border active:scale-95 shrink-0"
-          aria-label="Actualizar turnos"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[var(--color-primary)]' : ''}`} />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setPosterOpen(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-pink-500 to-purple-600 text-white text-[11px] font-black shadow-xs active:scale-95"
+            title="Crear placa de turnos libres para Instagram / WhatsApp"
+          >
+            <InstagramIcon className="w-3.5 h-3.5" />
+            <span>IG</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadDay}
+            disabled={loading}
+            className="p-2 rounded-xl bg-card border border-border active:scale-95 shrink-0"
+            aria-label="Actualizar turnos"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[var(--color-primary)]' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {/* Strip de 7 días */}
@@ -471,6 +485,13 @@ export default function MobileTurnsView({
         courts={courts}
         onClose={() => setSelectedSlot(null)}
         onUpdated={loadDay}
+      />
+
+      {/* Generador de Placa IG / WhatsApp */}
+      <FreeSlotsPosterModal
+        open={posterOpen}
+        onClose={() => setPosterOpen(false)}
+        initialDateStr={selectedDateStr}
       />
     </div>
   );

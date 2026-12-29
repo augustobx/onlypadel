@@ -1,5 +1,6 @@
 import { getCourts } from "@/actions/courts";
 import AdminInteractiveCalendar, { CalendarViewMode } from "@/components/AdminInteractiveCalendar";
+import FreeSlotsPosterButton from "@/components/marketing/FreeSlotsPosterButton";
 
 export default async function CalendarPage({
     searchParams
@@ -27,6 +28,9 @@ export default async function CalendarPage({
                         Gestión interactiva por día, semana y mes de canchas y reservas.
                     </p>
                 </div>
+                {activeCourts.length > 0 && (
+                    <FreeSlotsPosterButton initialDateStr={params.date} />
+                )}
             </div>
 
             {activeCourts.length > 0 ? (

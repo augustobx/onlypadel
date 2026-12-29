@@ -185,6 +185,8 @@ export async function updateSystemSettings(formData: FormData) {
     const heroSubtitle = ((formData.get("heroSubtitle") as string) || "").trim();
     const emailSenderName = ((formData.get("emailSenderName") as string) || "").trim();
     const whatsappFooter = ((formData.get("whatsappFooter") as string) || "").trim();
+    const instagramHandle = ((formData.get("instagramHandle") as string) || "").trim();
+    const clubAddress = ((formData.get("clubAddress") as string) || "").trim();
 
     // Global App Background
     const appBgImage = ((formData.get("appBgImage") as string) || "").trim();
@@ -263,6 +265,8 @@ export async function updateSystemSettings(formData: FormData) {
       { key: 'hero_subtitle', value: heroSubtitle },
       { key: 'email_sender_name', value: emailSenderName },
       { key: 'whatsapp_footer', value: whatsappFooter },
+      { key: 'instagram_handle', value: instagramHandle },
+      { key: 'club_address', value: clubAddress },
       { key: 'app_bg_image', value: appBgImage },
       { key: 'app_bg_blur', value: String(appBgBlur) },
       { key: 'app_bg_overlay', value: String(appBgOverlay) },

@@ -20,6 +20,8 @@ export const BRANDING_SETTING_KEYS = [
   'hero_subtitle',
   'email_sender_name',
   'whatsapp_footer',
+  'instagram_handle',
+  'club_address',
   'app_bg_image',
   'app_bg_blur',
   'app_bg_overlay',
@@ -57,6 +59,8 @@ export interface TenantBranding {
   heroSubtitle: string;
   emailSenderName: string;
   whatsappFooter: string;
+  instagramHandle: string;
+  clubAddress: string;
 
   // Logos e íconos
   clubLogo: string;
@@ -214,6 +218,8 @@ export function buildBrandingFromRecords(
       (customMap.hero_subtitle || '').trim() || 'Elegí día, horario y preparate para jugar.',
     emailSenderName: (customMap.email_sender_name || '').trim() || clubName,
     whatsappFooter: (customMap.whatsapp_footer || '').trim() || `${clubName} ${sportEmoji}`,
+    instagramHandle: (customMap.instagram_handle || '').trim(),
+    clubAddress: (customMap.club_address || '').trim(),
 
     clubLogo,
     clubLogoDark,
