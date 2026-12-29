@@ -5,6 +5,7 @@ import {
   createFirstRoundSlots,
   createSeededKnockoutSlots,
   detectGroupTie,
+  distributeTeamsToZones,
   findTiedSet,
   formatSetColumns,
   mirrorScore,
@@ -14,6 +15,7 @@ import {
 } from '../src/lib/tournaments/rules.ts';
 import { validatePairCategory } from '../src/lib/tournaments/category-rules.ts';
 import { getTournamentChampions } from '../src/lib/tournaments/champions.ts';
+import { parseTournamentMeta, sanitizeTournamentMeta } from '../src/lib/tournaments/meta.ts';
 import type { TournamentView } from '../src/lib/tournaments/types.ts';
 
 test('interpreta marcadores espejados y determina al ganador', () => {
@@ -331,4 +333,43 @@ test('partidos de una zona se programan de forma continua sin brechas de horas',
     const totalZoneMinutes = (zMatches[2].endTime.getTime() - zMatches[0].startTime.getTime()) / 60_000;
     assert.equal(totalZoneMinutes, 120);
   }
+});
+
+test('distributeTeamsToZones soporta modos BALANCED, RANDOM y MANUAL', () => {
+  const teams = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6'];
+
+  // BALANCED (serpentina)
+  const balanced = distributeTeamsToZones(teams, 2, 'BALANCED');
+  assert.deepEqual(balanced, [
+    ['T1', 'T4', 'T5'],
+    ['T2', 'T3', 'T6'],
+  ]);
+
+  // RANDOM (usa shuffler y reparte parejo entre zonas)
+  const random = distributeTeamsToZones(teams, 3, 'RANDOM', (arr) => [...arr].reverse());
+  assert.deepEqual(random, [
+    ['T6', 'T3'],
+    ['T5', 'T2'],
+    ['T4', 'T1'],
+  ]);
+
+  // MANUAL (zonas vacías para asignación manual del admin)
+  const manual = distributeTeamsToZones(teams, 3, 'MANUAL');
+  assert.deepEqual(manual, [[], [], []]);
+});
+
+test('sanitizeTournamentMeta y parseTournamentMeta preservan y validan registrationMode', () => {
+  assert.equal(parseTournamentMeta(null).registrationMode, 'CHOOSE_ZONE_SCHEDULE');
+  assert.equal(
+    sanitizeTournamentMeta({ registrationMode: 'OPEN_REGISTRATION' }).registrationMode,
+    'OPEN_REGISTRATION'
+  );
+  assert.equal(
+    sanitizeTournamentMeta({ registrationMode: 'CHOOSE_ZONE_SCHEDULE' }).registrationMode,
+    'CHOOSE_ZONE_SCHEDULE'
+  );
+  assert.equal(
+    parseTournamentMeta(JSON.stringify({ registrationMode: 'INVALID_VALUE' })).registrationMode,
+    'CHOOSE_ZONE_SCHEDULE'
+  );
 });

@@ -1,3 +1,5 @@
+export type TournamentRegistrationMode = 'CHOOSE_ZONE_SCHEDULE' | 'OPEN_REGISTRATION';
+
 export interface TournamentMeta {
   coverImage: string;
   subtitle: string;
@@ -11,6 +13,7 @@ export interface TournamentMeta {
   registrationDeadline: string;
   contactPhone: string;
   sponsors: string;
+  registrationMode: TournamentRegistrationMode;
 }
 
 export const EMPTY_TOURNAMENT_META: TournamentMeta = {
@@ -26,6 +29,7 @@ export const EMPTY_TOURNAMENT_META: TournamentMeta = {
   registrationDeadline: '',
   contactPhone: '',
   sponsors: '',
+  registrationMode: 'CHOOSE_ZONE_SCHEDULE',
 };
 
 export function tournamentMetaKey(tournamentId: string): string {
@@ -38,6 +42,8 @@ export function sanitizeTournamentMeta(input?: Partial<TournamentMeta> | null): 
 
   const rawCover = safeStr(input?.coverImage, 1000);
   const coverImage = /^(https?:\/\/|\/|data:image\/)/i.test(rawCover) ? rawCover : '';
+  const registrationMode: TournamentRegistrationMode =
+    input?.registrationMode === 'OPEN_REGISTRATION' ? 'OPEN_REGISTRATION' : 'CHOOSE_ZONE_SCHEDULE';
 
   return {
     coverImage,
@@ -52,6 +58,7 @@ export function sanitizeTournamentMeta(input?: Partial<TournamentMeta> | null): 
     registrationDeadline: safeStr(input?.registrationDeadline, 80),
     contactPhone: safeStr(input?.contactPhone, 40),
     sponsors: safeStr(input?.sponsors, 400),
+    registrationMode,
   };
 }
 

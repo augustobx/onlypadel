@@ -229,6 +229,40 @@ export default function TournamentFormModal({ tournament }: { tournament?: Edita
             />
           </div>
 
+          <div className="space-y-2">
+            <Label className="font-bold">Modalidad de Inscripción de Jugadores</Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMeta((prev) => ({ ...prev, registrationMode: 'CHOOSE_ZONE_SCHEDULE' }))}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  meta.registrationMode === 'CHOOSE_ZONE_SCHEDULE'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 ring-1 ring-emerald-500/40'
+                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                }`}
+              >
+                <div className="font-bold text-xs text-slate-900 dark:text-white">📅 Elegir Zona y Horario</div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Los jugadores eligen su zona y horario libre al anotarse.
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMeta((prev) => ({ ...prev, registrationMode: 'OPEN_REGISTRATION' }))}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  meta.registrationMode === 'OPEN_REGISTRATION'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 ring-1 ring-emerald-500/40'
+                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                }`}
+              >
+                <div className="font-bold text-xs text-slate-900 dark:text-white">🎲 Inscripción Abierta</div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Solo se anotan en la categoría; después armás las zonas aleatorio o manual.
+                </p>
+              </button>
+            </div>
+          </div>
+
           <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-md border space-y-3">
             <div className="flex items-center gap-2">
               <input

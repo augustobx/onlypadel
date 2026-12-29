@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { 
   Clock, Edit2, ArrowRightLeft, Globe, EyeOff, Check, X, 
-  ChevronUp, ChevronDown, RefreshCw, UserPlus, AlertTriangle, Users, Trash2, Plus 
+  ChevronUp, ChevronDown, RefreshCw, UserPlus, AlertTriangle, Users, Trash2, Plus, Shuffle 
 } from 'lucide-react';
 import { 
   togglePublishZones, 
@@ -111,13 +111,18 @@ export default function TournamentZonesView({
     setLoading(null);
   };
 
-  // 2. Sincronizar zonas con inscriptos actuales
-  const handleSyncZones = async () => {
-    setLoading('sync_zones');
+  // 2. Sincronizar zonas con inscriptos actuales (por orden o sorteo aleatorio)
+  const handleSyncZones = async (shuffle = false) => {
+    setLoading(shuffle ? 'sync_zones_shuffle' : 'sync_zones');
     setFeedback(null);
-    const res = await syncCategoryZonesWithTeams(category.id);
+    const res = await syncCategoryZonesWithTeams(category.id, { shuffle });
     if (res.success) {
-      setFeedback({ text: 'Zonas sincronizadas: se actualizaron las parejas y el fixture.', type: 'success' });
+      setFeedback({
+        text: shuffle
+          ? '🎲 ¡Sorteo completado! Las parejas pendientes se distribuyeron aleatoriamente en las zonas.'
+          : 'Zonas sincronizadas: se actualizaron las parejas y el fixture.',
+        type: 'success'
+      });
       onRefresh();
     } else {
       setFeedback({ text: res.error || 'Error al sincronizar zonas', type: 'error' });
@@ -325,8 +330,8 @@ export default function TournamentZonesView({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={handleSyncZones}
-                disabled={loading === 'sync_zones'}
+                onClick={() => handleSyncZones(false)}
+                disabled={loading === 'sync_zones' || loading === 'sync_zones_shuffle'}
                 className="font-bold border-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 title="Actualizar zonas con parejas agregadas o eliminadas"
               >
@@ -359,22 +364,39 @@ export default function TournamentZonesView({
 
       {/* AVISO DE PAREJAS PENDIENTES DE ASIGNAR */}
       {hasZones && unassignedTeams.length > 0 && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
-            <span>
-              Hay <strong>{unassignedTeams.length} parejas inscriptas</strong> que aún no están asignadas a ninguna zona (ej: agregadas recientemente).
-            </span>
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
+            <div>
+              <span>
+                Hay <strong>{unassignedTeams.length} {unassignedTeams.length === 1 ? 'pareja inscripta' : 'parejas inscriptas'}</strong> sin zona asignada.
+              </span>
+              <p className="text-[11px] text-amber-700/80 dark:text-amber-300/80 mt-0.5">
+                Podés sortearlas automáticamente o ubicarlas a mano presionando <strong>+ Pareja</strong> en la zona que elijas.
+              </p>
+            </div>
           </div>
-          <Button
-            size="sm"
-            onClick={handleSyncZones}
-            disabled={loading === 'sync_zones'}
-            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0"
-          >
-            <RefreshCw className={`w-3 h-3 mr-1 ${loading === 'sync_zones' ? 'animate-spin' : ''}`} />
-            Asignar Automáticamente
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              onClick={() => handleSyncZones(true)}
+              disabled={loading === 'sync_zones' || loading === 'sync_zones_shuffle'}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+            >
+              <Shuffle className={`w-3.5 h-3.5 mr-1 ${loading === 'sync_zones_shuffle' ? 'animate-spin' : ''}`} />
+              Sortear en Zonas
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleSyncZones(false)}
+              disabled={loading === 'sync_zones' || loading === 'sync_zones_shuffle'}
+              className="border-amber-400 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 font-bold text-xs"
+            >
+              <RefreshCw className={`w-3 h-3 mr-1 ${loading === 'sync_zones' ? 'animate-spin' : ''}`} />
+              Asignar por Orden
+            </Button>
+          </div>
         </div>
       )}
 

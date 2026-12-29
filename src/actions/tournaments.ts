@@ -10,6 +10,7 @@ import {
   sanitizeTournamentMeta,
   tournamentMetaKey,
   type TournamentMeta,
+  type TournamentRegistrationMode,
 } from '@/lib/tournaments/meta';
 
 async function loadTournamentMetaMap(ids: string[]): Promise<Record<string, TournamentMeta>> {
@@ -341,15 +342,17 @@ export interface TournamentWizardPayload {
   startDate: string;
   endDate: string;
   entryFee: number;
+  registrationMode?: TournamentRegistrationMode;
+  maxTeams?: number | null;
   categoryType: 'CATEGORIA_UNICA' | 'SUMA' | 'LIBRE';
   customCategoryName?: string;
   baseCategory?: string;
   targetSum?: number;
-  courtIds: string[];
-  numZones: number;
-  teamsPerZone: number;
-  startTime: string; // "YYYY-MM-DDTHH:mm"
-  matchDurationMinutes: number;
+  courtIds?: string[];
+  numZones?: number;
+  teamsPerZone?: number;
+  startTime?: string; // "YYYY-MM-DDTHH:mm"
+  matchDurationMinutes?: number;
   meta?: Partial<TournamentMeta>;
 }
 
@@ -373,24 +376,30 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
       customCategoryName,
       baseCategory,
       targetSum,
-      courtIds,
-      numZones,
-      teamsPerZone,
-      startTime,
-      matchDurationMinutes
     } = payload;
+
+    const registrationMode: TournamentRegistrationMode =
+      payload.registrationMode === 'OPEN_REGISTRATION' ? 'OPEN_REGISTRATION' : 'CHOOSE_ZONE_SCHEDULE';
+    const courtIds = payload.courtIds || [];
+    const numZones = payload.numZones ?? 4;
+    const teamsPerZone = payload.teamsPerZone ?? 3;
+    const startTime = payload.startTime || `${startDate}T09:00:00-03:00`;
+    const matchDurationMinutes = payload.matchDurationMinutes ?? 45;
 
     if (!tournamentId && !name?.trim()) {
       return { success: false, error: 'El nombre del torneo es obligatorio' };
     }
-    if (!courtIds || courtIds.length === 0) {
-      return { success: false, error: 'Debes seleccionar al menos una cancha para el torneo' };
-    }
-    if (numZones < 1 || numZones > 16) {
-      return { success: false, error: 'Cantidad de zonas inválida (entre 1 y 16)' };
-    }
-    if (teamsPerZone < 2 || teamsPerZone > 8) {
-      return { success: false, error: 'Equipos por zona inválidos (entre 2 y 8)' };
+
+    if (registrationMode === 'CHOOSE_ZONE_SCHEDULE') {
+      if (courtIds.length === 0) {
+        return { success: false, error: 'Debes seleccionar al menos una cancha para el torneo' };
+      }
+      if (numZones < 1 || numZones > 16) {
+        return { success: false, error: 'Cantidad de zonas inválida (entre 1 y 16)' };
+      }
+      if (teamsPerZone < 2 || teamsPerZone > 8) {
+        return { success: false, error: 'Equipos por zona inválidos (entre 2 y 8)' };
+      }
     }
     const duration = matchDurationMinutes && matchDurationMinutes >= 15 ? matchDurationMinutes : 45;
 
@@ -407,7 +416,7 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
     }
 
     const startDateTime = parseArgentinaDate(startTime);
-    if (Number.isNaN(startDateTime.getTime())) {
+    if (registrationMode === 'CHOOSE_ZONE_SCHEDULE' && Number.isNaN(startDateTime.getTime())) {
       return { success: false, error: 'Fecha y hora de inicio de partidos inválida' };
     }
 
@@ -420,6 +429,57 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
       if (existingCategory) {
         return { success: false, error: `Ya existe una categoría llamada "${categoryName}" en este torneo.` };
       }
+    }
+
+    // Modo INSCRIPCIÓN ABIERTA: crea torneo y categoría sin pre-generar zonas ni bloquear horarios todavía
+    if (registrationMode === 'OPEN_REGISTRATION') {
+      const parsedMaxTeams = payload.maxTeams && Number(payload.maxTeams) >= 2 ? Number(payload.maxTeams) : null;
+      const result = await prisma.$transaction(async (tx) => {
+        let finalTournamentId = tournamentId;
+        if (!finalTournamentId) {
+          const newTournament = await tx.tournament.create({
+            data: {
+              name: name.trim(),
+              startDate: parseArgentinaDate(`${startDate}T00:00:00`),
+              endDate: parseArgentinaDate(`${endDate}T23:59:59`),
+              entryFee: Number(entryFee) || 0,
+              status: 'REGISTRATION',
+              isPublished: true,
+              format: 'MIXED',
+              maxTeams: parsedMaxTeams,
+            }
+          });
+          finalTournamentId = newTournament.id;
+        }
+
+        const category = await tx.tournamentCategory.create({
+          data: {
+            tournamentId: finalTournamentId,
+            name: categoryName,
+            format: 'MIXED',
+            isZonesPublished: false,
+            categoryType: categoryType || 'CATEGORIA_UNICA',
+            baseCategory: categoryType === 'CATEGORIA_UNICA' ? (baseCategory || '7ma') : null,
+            targetSum: categoryType === 'SUMA' ? (Number(targetSum) || 15) : null,
+          }
+        });
+
+        return { tournamentId: finalTournamentId, categoryId: category.id };
+      });
+
+      if (!tournamentId) {
+        await upsertTournamentMeta(result.tournamentId, {
+          ...(payload.meta || {}),
+          registrationMode: 'OPEN_REGISTRATION',
+        });
+      }
+
+      revalidatePath('/admin/torneos', 'layout');
+      revalidatePath('/admin/m/torneos', 'layout');
+      revalidatePath('/torneos', 'layout');
+      revalidatePath('/tv');
+
+      return { success: true, data: result };
     }
 
     // 1. Obtener o crear Dummy User para Plazas de Torneo
@@ -620,7 +680,12 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
       return { tournamentId: finalTournamentId, categoryId: category.id };
     }, { timeout: 35000 });
 
-    if (payload.meta) {
+    if (!tournamentId) {
+      await upsertTournamentMeta(result.tournamentId, {
+        ...(payload.meta || {}),
+        registrationMode: 'CHOOSE_ZONE_SCHEDULE',
+      });
+    } else if (payload.meta) {
       await upsertTournamentMeta(result.tournamentId, payload.meta);
     }
 

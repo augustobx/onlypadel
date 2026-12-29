@@ -370,3 +370,39 @@ export function detectGroupTie(placements: RankingStats[]): GroupTieInfo {
 
   return { isTied: false, type: 'NONE', message: '' };
 }
+
+export type ZoneDistributionMode = 'RANDOM' | 'BALANCED' | 'MANUAL';
+
+/**
+ * Distribuye parejas inscriptas en N zonas según el modo elegido por el administrador:
+ * - RANDOM: mezcla aleatoriamente las parejas y las reparte parejo entre zonas.
+ * - BALANCED: distribuye en orden serpentina según orden de inscripción.
+ * - MANUAL: devuelve zonas vacías para que el administrador asigne cada pareja a mano.
+ */
+export function distributeTeamsToZones<T>(
+  teams: T[],
+  numZones: number,
+  mode: ZoneDistributionMode = 'BALANCED',
+  shuffler?: (items: T[]) => T[]
+): T[][] {
+  if (!Number.isInteger(numZones) || numZones <= 0) return [];
+  const zones: T[][] = Array.from({ length: numZones }, () => []);
+  if (mode === 'MANUAL' || teams.length === 0) return zones;
+
+  if (mode === 'RANDOM') {
+    const ordered = shuffler ? shuffler([...teams]) : [...teams];
+    ordered.forEach((team, index) => {
+      zones[index % numZones].push(team);
+    });
+    return zones;
+  }
+
+  // BALANCED (serpentina por orden de inscripción)
+  teams.forEach((team, index) => {
+    const cycle = Math.floor(index / numZones);
+    const offset = index % numZones;
+    const zoneIndex = cycle % 2 === 0 ? offset : numZones - 1 - offset;
+    zones[zoneIndex].push(team);
+  });
+  return zones;
+}

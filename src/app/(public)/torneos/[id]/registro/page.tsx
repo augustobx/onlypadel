@@ -77,6 +77,7 @@ export default async function TournamentRegistrationPage(props: { params: Promis
             tournamentId={tournament.id}
             categories={categories}
             requireDeposit={tournament.requireDeposit && Number(tournament.depositAmount) > 0}
+            registrationMode={tournament.meta?.registrationMode || 'CHOOSE_ZONE_SCHEDULE'}
             session={session}
           />
         </div>

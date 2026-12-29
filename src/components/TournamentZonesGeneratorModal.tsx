@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { generateZonesAndSchedule } from '@/actions/tournament-engine';
 import { getCourts } from '@/actions/courts';
-import { Settings, Loader2 } from 'lucide-react';
+import { Settings, Loader2, Shuffle, ListOrdered, Hand } from 'lucide-react';
 import { format } from 'date-fns';
 import type { CourtView, TournamentCategoryView } from '@/lib/tournaments/types';
+import type { ZoneDistributionMode } from '@/lib/tournaments/rules';
 
 type ZoneConfig = {
   name: string;
@@ -20,14 +21,16 @@ type ZoneConfig = {
   courtId: string;
 };
 
-export default function TournamentZonesGeneratorModal({ category, tournamentStartDate }: { category: Pick<TournamentCategoryView, 'id' | 'name'>, tournamentStartDate: Date }) {
+export default function TournamentZonesGeneratorModal({ category, tournamentStartDate }: { category: Pick<TournamentCategoryView, 'id' | 'name'> & Partial<Pick<TournamentCategoryView, 'teams'>>, tournamentStartDate: Date }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [courts, setCourts] = useState<CourtView[]>([]);
 
+  const registeredCount = (category.teams || []).filter((t) => t.player1?.phone !== 'DUMMY_PLAZA').length;
   const [numZones, setNumZones] = useState(2);
   const [teamsPerZone, setTeamsPerZone] = useState(3);
+  const [distributionMode, setDistributionMode] = useState<ZoneDistributionMode>(registeredCount > 0 ? 'RANDOM' : 'BALANCED');
   const [zonesConfig, setZonesConfig] = useState<ZoneConfig[]>([]);
 
   const buildZoneConfig = (count: number, courtList: CourtView[] = courts) => {
@@ -45,7 +48,10 @@ export default function TournamentZonesGeneratorModal({ category, tournamentStar
     const res = await getCourts();
     const fetchedCourts = (res.success && res.data) ? res.data : [];
     setCourts(fetchedCourts);
-    setZonesConfig(buildZoneConfig(numZones, fetchedCourts));
+    const suggestedZones = registeredCount >= 6 ? Math.max(2, Math.ceil(registeredCount / teamsPerZone)) : numZones;
+    setNumZones(suggestedZones);
+    setDistributionMode(registeredCount > 0 ? 'RANDOM' : 'BALANCED');
+    setZonesConfig(buildZoneConfig(suggestedZones, fetchedCourts));
     setOpen(true);
   };
 
@@ -69,6 +75,7 @@ export default function TournamentZonesGeneratorModal({ category, tournamentStar
     const res = await generateZonesAndSchedule(category.id, {
       numZones,
       teamsPerZone,
+      distributionMode,
       zonesConfig: formattedConfig
     });
 
@@ -97,9 +104,76 @@ export default function TournamentZonesGeneratorModal({ category, tournamentStar
           <DialogTitle className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
             Configurar Zonas y Horarios - {category.name}
           </DialogTitle>
+          {registeredCount > 0 && (
+            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
+              Hay {registeredCount} {registeredCount === 1 ? 'pareja inscripta' : 'parejas inscriptas'} listas para ubicar en zonas.
+            </p>
+          )}
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6 pt-2">
+          {/* MODO DE ARMADO DE ZONAS */}
+          <div className="space-y-2">
+            <Label className="text-slate-600 dark:text-slate-300 font-bold text-xs uppercase tracking-wider">
+              Modo de Armado de Zonas
+            </Label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDistributionMode('RANDOM')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  distributionMode === 'RANDOM'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500/40'
+                    : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-black text-xs text-slate-900 dark:text-white">
+                  <Shuffle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Sorteo Aleatorio</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                  Mezcla al azar las parejas inscriptas y las reparte parejo.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDistributionMode('BALANCED')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  distributionMode === 'BALANCED'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500/40'
+                    : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-black text-xs text-slate-900 dark:text-white">
+                  <ListOrdered className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Por Inscripción</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                  Reparte en orden serpentina según orden de anotación.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDistributionMode('MANUAL')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  distributionMode === 'MANUAL'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500/40'
+                    : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-black text-xs text-slate-900 dark:text-white">
+                  <Hand className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Armado Manual</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                  Crea zonas vacías con horarios para ubicar cada pareja a mano.
+                </p>
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700">
             <div className="space-y-1.5">
               <Label className="text-slate-600 dark:text-slate-300 font-bold text-xs uppercase tracking-wider">Cantidad de Zonas</Label>

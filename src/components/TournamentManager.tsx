@@ -330,6 +330,14 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
                   <Badge variant="outline">{tournament.format}</Badge>
                 </div>
                 <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2">
+                  <span className="text-slate-500">Modalidad de Inscripción</span>
+                  <Badge variant="outline" className="font-bold">
+                    {tournament.meta?.registrationMode === 'OPEN_REGISTRATION'
+                      ? '🎲 Abierta (sin zona)'
+                      : '📅 Eligen zona y horario'}
+                  </Badge>
+                </div>
+                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2">
                   <span className="text-slate-500">Cupo Máximo</span>
                   <span className="font-bold text-slate-700 dark:text-slate-300">{tournament.maxTeams || 'Sin límite'}</span>
                 </div>

@@ -6,7 +6,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import type { TournamentFormat } from '@prisma/client';
 import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { compareStandings, createFirstRoundSlots, createSeededKnockoutSlots, parseScore, validateScore, mirrorScore } from '@/lib/tournaments/rules';
+import { compareStandings, createFirstRoundSlots, createSeededKnockoutSlots, distributeTeamsToZones, parseScore, validateScore, mirrorScore, type ZoneDistributionMode } from '@/lib/tournaments/rules';
 import { validatePairCategory, normalizeCategory, CATEGORY_RANKS } from '@/lib/tournaments/category-rules';
 import { normalizePhoneForWhatsApp } from '@/lib/whatsapp/notifications';
 import { Prisma } from '@prisma/client';
@@ -769,6 +769,7 @@ export async function autoScheduleKnockout(categoryId: string) {
 export async function generateZonesAndSchedule(categoryId: string, config: {
   numZones: number;
   teamsPerZone: number;
+  distributionMode?: ZoneDistributionMode;
   zonesConfig: {
     name: string;
     startTime: string; // ISO string
@@ -804,21 +805,18 @@ export async function generateZonesAndSchedule(categoryId: string, config: {
     }
     const dId = dummyUser.id;
 
+    const distributionMode: ZoneDistributionMode = config.distributionMode || 'BALANCED';
     const realTeams = category.teams.filter((team) => team.player1.phone !== 'DUMMY_PLAZA');
-    if (realTeams.length > config.numZones * config.teamsPerZone) throw new Error('NOT_ENOUGH_SLOTS');
+    if (distributionMode !== 'MANUAL' && realTeams.length > config.numZones * config.teamsPerZone) {
+      throw new Error('NOT_ENOUGH_SLOTS');
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.tournamentGroup.deleteMany({ where: { categoryId } });
       await tx.tournamentMatch.deleteMany({ where: { categoryId } });
       await tx.tournamentTeam.deleteMany({ where: { categoryId, player1Id: dId } });
 
-      const zoneTeams: (typeof realTeams)[] = Array.from({ length: config.numZones }, () => []);
-      realTeams.forEach((team, index) => {
-        const cycle = Math.floor(index / config.numZones);
-        const offset = index % config.numZones;
-        const zoneIndex = cycle % 2 === 0 ? offset : config.numZones - 1 - offset;
-        zoneTeams[zoneIndex].push(team);
-      });
+      const zoneTeams = distributeTeamsToZones(realTeams, config.numZones, distributionMode, shuffled);
 
       for (let z = 0; z < config.numZones; z++) {
         const zoneConf = config.zonesConfig[z];
@@ -1311,7 +1309,7 @@ export async function reorderTeamsInGroup(categoryId: string, groupId: string, o
 // ============================================================
 // SINCRONIZAR / ACTUALIZAR ZONAS CON PAREJAS INSCRIPTAS
 // ============================================================
-export async function syncCategoryZonesWithTeams(categoryId: string) {
+export async function syncCategoryZonesWithTeams(categoryId: string, options?: { shuffle?: boolean }) {
   try {
     await requireAdmin();
     await prisma.$transaction(async (tx) => {
@@ -1378,18 +1376,37 @@ export async function syncCategoryZonesWithTeams(categoryId: string) {
         if (p.team.player1.phone !== 'DUMMY_PLAZA') assignedTeamIds.add(p.teamId);
       });
 
-      const unassignedRealTeams = realRegisteredTeams.filter(t => !assignedTeamIds.has(t.id));
+      const rawUnassigned = realRegisteredTeams.filter(t => !assignedTeamIds.has(t.id));
+      const unassignedRealTeams = options?.shuffle ? shuffled(rawUnassigned) : rawUnassigned;
 
-      // 4. Asignar parejas pendientes
+      // 4. Asignar parejas pendientes (repartiendo parejo entre las zonas con plazas libres)
+      const allGroups = await tx.tournamentGroup.findMany({
+        where: { categoryId },
+        orderBy: { name: 'asc' },
+        select: { id: true },
+      });
+      let rrCursor = 0;
+
       for (const team of unassignedRealTeams) {
-        // Buscar si hay alguna "Plaza Libre" disponible en algún grupo
-        const freeSlot = await tx.tournamentGroupTeam.findFirst({
-          where: {
-            group: { categoryId },
-            team: { player1: { phone: 'DUMMY_PLAZA' } }
-          },
-          include: { team: true }
-        });
+        // Buscar una "Plaza Libre" disponible priorizando el reparto balanceado entre zonas
+        let freeSlot = null;
+        if (allGroups.length > 0) {
+          for (let attempt = 0; attempt < allGroups.length; attempt++) {
+            const candidateGroupId = allGroups[(rrCursor + attempt) % allGroups.length].id;
+            const slot = await tx.tournamentGroupTeam.findFirst({
+              where: {
+                groupId: candidateGroupId,
+                team: { player1: { phone: 'DUMMY_PLAZA' } }
+              },
+              include: { team: true }
+            });
+            if (slot) {
+              freeSlot = slot;
+              rrCursor = (rrCursor + attempt + 1) % allGroups.length;
+              break;
+            }
+          }
+        }
 
         if (freeSlot) {
           const dummyTeamId = freeSlot.teamId;
@@ -1521,18 +1538,46 @@ export async function addTeamToSpecificGroup(categoryId: string, groupId: string
         });
       }
 
-      // Asegurar que existe el placement en el nuevo grupo
+      // Asegurar que existe el placement en el nuevo grupo:
+      // si hay una plaza libre (DUMMY_PLAZA), la reemplazamos preservando los horarios/canchas del fixture
+      let replacedDummyInTarget = false;
       const existingInTarget = await tx.tournamentGroupTeam.findFirst({
         where: { groupId, teamId }
       });
       if (!existingInTarget) {
-        await tx.tournamentGroupTeam.create({
-          data: { groupId, teamId }
+        const dummySlot = await tx.tournamentGroupTeam.findFirst({
+          where: {
+            groupId,
+            team: { player1: { phone: 'DUMMY_PLAZA' } }
+          },
+          include: { team: true }
         });
+        if (dummySlot) {
+          const oldDummyTeamId = dummySlot.teamId;
+          await tx.tournamentGroupTeam.update({
+            where: { id: dummySlot.id },
+            data: { teamId }
+          });
+          await tx.tournamentMatch.updateMany({
+            where: { groupId, team1Id: oldDummyTeamId },
+            data: { team1Id: teamId }
+          });
+          await tx.tournamentMatch.updateMany({
+            where: { groupId, team2Id: oldDummyTeamId },
+            data: { team2Id: teamId }
+          });
+          await tx.tournamentTeam.delete({ where: { id: oldDummyTeamId } }).catch(() => {});
+          replacedDummyInTarget = true;
+        } else {
+          await tx.tournamentGroupTeam.create({
+            data: { groupId, teamId }
+          });
+        }
       }
 
-      // Reconstruir partidos para todos los grupos afectados (anteriores + nuevo)
-      for (const gId of allAffectedGroupIds) {
+      // Reconstruir partidos para los grupos que cambiaron de cantidad de participantes
+      const groupsToRebuild = replacedDummyInTarget ? previousGroupIds : allAffectedGroupIds;
+      for (const gId of groupsToRebuild) {
         const placements = await tx.tournamentGroupTeam.findMany({
           where: { groupId: gId },
           include: { team: true }

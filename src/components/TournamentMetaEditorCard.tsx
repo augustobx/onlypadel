@@ -74,6 +74,59 @@ export default function TournamentMetaEditorCard({
             </div>
           )}
 
+          {/* Modalidad de inscripción */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Modalidad de Inscripción de Jugadores
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Definí si los jugadores eligen zona y horario al anotarse o si solo se inscriben y luego armás las zonas por sorteo o a mano.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setMeta((prev) => ({ ...prev, registrationMode: 'CHOOSE_ZONE_SCHEDULE' }))}
+                className={`p-3.5 rounded-xl border text-left transition-all ${
+                  meta.registrationMode === 'CHOOSE_ZONE_SCHEDULE'
+                    ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 ring-1 ring-emerald-500/40'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-black text-xs text-slate-900 dark:text-white">📅 Eligen Zona y Horario</span>
+                  {meta.registrationMode === 'CHOOSE_ZONE_SCHEDULE' && (
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500 text-white">Activo</span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Al inscribirse, cada pareja selecciona una zona y plaza con horarios ya pre-armados.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMeta((prev) => ({ ...prev, registrationMode: 'OPEN_REGISTRATION' }))}
+                className={`p-3.5 rounded-xl border text-left transition-all ${
+                  meta.registrationMode === 'OPEN_REGISTRATION'
+                    ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 ring-1 ring-emerald-500/40'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-black text-xs text-slate-900 dark:text-white">🎲 Inscripción Abierta (Sin Zona/Horario)</span>
+                  {meta.registrationMode === 'OPEN_REGISTRATION' && (
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500 text-white">Activo</span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Los jugadores solo se anotan en su categoría. Luego desde la pestaña Zonas las armás por sorteo aleatorio o manualmente.
+                </p>
+              </button>
+            </div>
+          </div>
+
           {/* Portada HD */}
           <ImageUploadField
             id="tournament-cover-image"

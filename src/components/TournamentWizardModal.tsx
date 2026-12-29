@@ -11,6 +11,7 @@ import { getCourts } from '@/actions/courts';
 import { createTournamentWithWizard } from '@/actions/tournaments';
 import { VALID_CATEGORIES, CATEGORY_LABELS } from '@/lib/tournaments/category-rules';
 import ImageUploadField from '@/components/admin/ImageUploadField';
+import type { TournamentRegistrationMode } from '@/lib/tournaments/meta';
 import type { CourtView } from '@/lib/tournaments/types';
 import { 
   Sparkles, 
@@ -51,6 +52,8 @@ export default function TournamentWizardModal({
   const [coverImage, setCoverImage] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [prizeFirst, setPrizeFirst] = useState('');
+  const [registrationMode, setRegistrationMode] = useState<TournamentRegistrationMode>('CHOOSE_ZONE_SCHEDULE');
+  const [openMaxTeams, setOpenMaxTeams] = useState<string>('');
 
   // Category Configuration
   const [categoryType, setCategoryType] = useState<'CATEGORIA_UNICA' | 'SUMA' | 'LIBRE'>('CATEGORIA_UNICA');
@@ -107,7 +110,7 @@ export default function TournamentWizardModal({
       alert('Ingresá el nombre del torneo');
       return;
     }
-    if (selectedCourts.length === 0) {
+    if (registrationMode === 'CHOOSE_ZONE_SCHEDULE' && selectedCourts.length === 0) {
       alert('Seleccioná al menos una cancha para jugar los partidos');
       return;
     }
@@ -122,17 +125,19 @@ export default function TournamentWizardModal({
       startDate,
       endDate,
       entryFee: Number(entryFee) || 0,
+      registrationMode,
+      maxTeams: registrationMode === 'OPEN_REGISTRATION' && openMaxTeams ? Number(openMaxTeams) : null,
       categoryType,
       customCategoryName: categoryType === 'LIBRE' ? customCategoryName.trim() : undefined,
       baseCategory,
       targetSum: Number(targetSum),
-      courtIds: selectedCourts,
+      courtIds: registrationMode === 'CHOOSE_ZONE_SCHEDULE' ? selectedCourts : [],
       numZones,
       teamsPerZone,
       startTime: startTimeCombined,
       matchDurationMinutes: matchDuration,
-      meta: !tournamentId && (coverImage || subtitle || prizeFirst)
-        ? { coverImage, subtitle, prizeFirst }
+      meta: !tournamentId
+        ? { coverImage, subtitle, prizeFirst, registrationMode }
         : undefined,
     });
 
@@ -181,14 +186,21 @@ export default function TournamentWizardModal({
             </div>
           </DialogHeader>
 
-          {/* STEPPER PILLS - RESPONSIVE 2 COLS ON MOBILE, 4 COLS ON SM+ */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-            {[
-              { stepNum: 1, label: 'General' },
-              { stepNum: 2, label: 'Categoría' },
-              { stepNum: 3, label: 'Estructura' },
-              { stepNum: 4, label: 'Horarios' },
-            ].map(s => (
+          {/* STEPPER PILLS - RESPONSIVE */}
+          <div className={`grid gap-2 pt-2 ${registrationMode === 'OPEN_REGISTRATION' ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
+            {(registrationMode === 'OPEN_REGISTRATION'
+              ? [
+                  { stepNum: 1, label: 'General' },
+                  { stepNum: 2, label: 'Categoría' },
+                  { stepNum: 3, label: 'Confirmar' },
+                ]
+              : [
+                  { stepNum: 1, label: 'General' },
+                  { stepNum: 2, label: 'Categoría' },
+                  { stepNum: 3, label: 'Estructura' },
+                  { stepNum: 4, label: 'Horarios' },
+                ]
+            ).map(s => (
               <button
                 key={s.stepNum}
                 type="button"
@@ -306,6 +318,50 @@ export default function TournamentWizardModal({
                     onChange={e => setEntryFee(Number(e.target.value))}
                     className="h-11 bg-slate-950 border-slate-800 text-white rounded-xl font-bold"
                   />
+                </div>
+
+                {/* MODALIDAD DE INSCRIPCIÓN */}
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                    ¿Cómo se inscriben los jugadores?
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setRegistrationMode('CHOOSE_ZONE_SCHEDULE')}
+                      className={`p-3.5 rounded-2xl border text-left transition-all ${
+                        registrationMode === 'CHOOSE_ZONE_SCHEDULE'
+                          ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500/50'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="font-black text-xs sm:text-sm flex items-center gap-2 text-white">
+                        <span>📅 Eligen Zona y Horario</span>
+                        {registrationMode === 'CHOOSE_ZONE_SCHEDULE' && <CheckCircle2 className="w-4 h-4 text-emerald-400 ml-auto shrink-0" />}
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                        Pre-armás las zonas y horarios ahora; al anotarse cada pareja elige su turno disponible.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setRegistrationMode('OPEN_REGISTRATION')}
+                      className={`p-3.5 rounded-2xl border text-left transition-all ${
+                        registrationMode === 'OPEN_REGISTRATION'
+                          ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500/50'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="font-black text-xs sm:text-sm flex items-center gap-2 text-white">
+                        <span>🎲 Inscripción Abierta</span>
+                        {registrationMode === 'OPEN_REGISTRATION' && <CheckCircle2 className="w-4 h-4 text-emerald-400 ml-auto shrink-0" />}
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                        Los jugadores solo se anotan en la categoría sin elegir zona ni horario. Después armás las zonas aleatorio o a mano.
+                      </p>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row justify-end gap-2 pt-4 border-t border-slate-800/80">
@@ -462,14 +518,85 @@ export default function TournamentWizardModal({
                     onClick={() => setStep(3)}
                     className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl h-11 px-5"
                   >
-                    Siguiente: Canchas y Zonas →
+                    {registrationMode === 'OPEN_REGISTRATION' ? 'Siguiente: Confirmar →' : 'Siguiente: Canchas y Zonas →'}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* PASO 3 (MODO ABIERTO): CUPO OPCIONAL Y CREACIÓN DIRECTA */}
+            {step === 3 && registrationMode === 'OPEN_REGISTRATION' && (
+              <div className="space-y-5">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                    Cupo Máximo de Parejas (Opcional)
+                  </Label>
+                  <Input
+                    type="number"
+                    min={2}
+                    placeholder="Dejar vacío para cupo libre"
+                    value={openMaxTeams}
+                    onChange={e => setOpenMaxTeams(e.target.value)}
+                    className="h-11 bg-slate-950 border-slate-800 text-white rounded-xl"
+                  />
+                </div>
+
+                <div className="p-4 sm:p-5 bg-slate-950 border border-slate-800 rounded-2xl space-y-3.5">
+                  <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>Resumen — Modalidad Inscripción Abierta</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                    <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80">
+                      <span className="text-slate-500 text-xs block">Torneo:</span>
+                      <strong className="text-white truncate block">{name || tournamentName}</strong>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80">
+                      <span className="text-slate-500 text-xs block">Categoría:</span>
+                      <strong className="text-emerald-400 truncate block">
+                        {categoryType === 'LIBRE' ? (customCategoryName.trim() || 'Categoría Libre') : categoryType === 'CATEGORIA_UNICA' ? `${baseCategory} Categoría` : `Suma ${targetSum}`}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-900 p-3.5 rounded-xl border border-slate-800 text-xs text-slate-300 space-y-1.5 leading-relaxed">
+                    <p>
+                      ✅ <strong>Sin elección de zona/horario:</strong> Los jugadores se anotan directamente en la categoría elegida.
+                    </p>
+                    <p>
+                      🎲 <strong>Armado posterior:</strong> Cuando cierres inscripciones, entrá a la pestaña <strong>Zonas → Generar Zonas</strong> y elegí si querés hacer <strong>Sorteo Aleatorio</strong> o <strong>Armado Manual</strong>.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col-reverse sm:flex-row justify-between gap-2.5 pt-4 border-t border-slate-800/80">
+                  <Button type="button" variant="outline" onClick={() => setStep(2)} className="w-full sm:w-auto rounded-xl border-slate-700 h-11">
+                    ← Anterior
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black px-6 h-11 rounded-xl shadow-lg shadow-emerald-500/20 gap-2 flex items-center justify-center"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        <span>Creando Torneo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 text-yellow-300 shrink-0" />
+                        <span>Crear Torneo (Inscripción Abierta)</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               </div>
             )}
 
             {/* PASO 3: CANCHAS Y ESTRUCTURA */}
-            {step === 3 && (
+            {step === 3 && registrationMode === 'CHOOSE_ZONE_SCHEDULE' && (
               <div className="space-y-5">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">

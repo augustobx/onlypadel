@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { CheckCircle2, Search, CalendarClock, UserPlus, Check, X, ShieldCheck, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 import { validatePairCategory } from '@/lib/tournaments/category-rules';
+import type { TournamentRegistrationMode } from '@/lib/tournaments/meta';
 import type { TournamentGroupView, TournamentMatchView } from '@/lib/tournaments/types';
 
 type PlayerSearchResult = { id: string; name: string | null; lastName: string | null; dni?: string | null; phone?: string | null; category?: string | null };
@@ -27,10 +28,17 @@ type Props = {
     matches?: TournamentMatchView[];
   }[];
   requireDeposit: boolean;
+  registrationMode?: TournamentRegistrationMode;
   session: PlayerSession;
 };
 
-export default function TournamentRegistrationForm({ tournamentId, categories, requireDeposit, session }: Props) {
+export default function TournamentRegistrationForm({
+  tournamentId,
+  categories,
+  requireDeposit,
+  registrationMode = 'CHOOSE_ZONE_SCHEDULE',
+  session,
+}: Props) {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,13 +114,14 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
 
   const selectedCatObj = categories.find(c => c.id === formData.categoryId);
   const hasZones = Boolean(selectedCatObj?.groups && selectedCatObj.groups.length > 0);
-  const availableZoneSlots = hasZones
+  const allowZoneSelection = registrationMode === 'CHOOSE_ZONE_SCHEDULE' && hasZones;
+  const availableZoneSlots = allowZoneSelection
     ? (selectedCatObj?.groups || []).reduce(
         (acc, g) => acc + (g.teams || []).filter((gt) => gt.team?.player1?.phone === 'DUMMY_PLAZA').length,
         0
       )
     : 0;
-  const zonesAreFull = hasZones && availableZoneSlots === 0;
+  const zonesAreFull = allowZoneSelection && availableZoneSlots === 0;
 
   // Validación de categoría de la pareja en tiempo real
   const p1Category = session?.category || '8va';
@@ -142,7 +151,7 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
       return;
     }
 
-    if (hasZones && !selectedTeamId) {
+    if (allowZoneSelection && !selectedTeamId) {
       setError('Seleccioná una plaza en alguna de las zonas');
       return;
     }
@@ -162,7 +171,8 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
 
     const payload = {
       ...formData,
-      teamId: hasZones ? selectedTeamId : undefined
+      teamId: allowZoneSelection ? selectedTeamId : undefined,
+      preferredGroupId: allowZoneSelection ? formData.preferredGroupId : '',
     };
 
     const result = await registerTeam(tournamentId, formData.categoryId, payload);
@@ -187,7 +197,7 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
 
   // Encontrar la plaza seleccionada para el resumen
   let selectedPlazaSummary = null;
-  if (hasZones && selectedCatObj && selectedTeamId) {
+  if (allowZoneSelection && selectedCatObj && selectedTeamId) {
     for (const g of selectedCatObj.groups!) {
       const plaza = g.teams.find((t: any) => t.team.id === selectedTeamId);
       if (plaza) {
@@ -274,8 +284,21 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
             </div>
           )}
 
+      {/* AVISO EN MODO INSCRIPCIÓN ABIERTA (SIN ELECCIÓN DE ZONA NI HORARIO) */}
+      {registrationMode === 'OPEN_REGISTRATION' && selectedCatObj && (
+        <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-sky-200 text-xs sm:text-sm flex items-start gap-3">
+          <CalendarClock className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-black text-sky-100">Inscripción abierta (sin elección de zona ni horario)</p>
+            <p className="text-sky-200/80 leading-relaxed">
+              Solo completá los datos de tu pareja para reservar tu lugar en <strong>{selectedCatObj.name}</strong>. Una vez cerradas las inscripciones, el club sorteará y publicará las zonas y horarios.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* SELECTOR DE ZONAS Y PLAZAS */}
-      {hasZones && selectedCatObj && (
+      {allowZoneSelection && selectedCatObj && (
         <div className="space-y-4">
           <Label className="text-slate-300 text-lg font-black">Elegí tu Zona y Plaza de Juego</Label>
           {zonesAreFull && (

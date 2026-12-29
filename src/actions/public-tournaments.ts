@@ -248,6 +248,13 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
     const category = await prisma.tournamentCategory.findFirst({ where: { id: categoryId, tournamentId } });
     if (!category) return { success: false, error: 'La categoría no pertenece al torneo' };
 
+    const metaRow = await prisma.setting.findFirst({
+      where: { key: tournamentMetaKey(tournamentId) },
+      select: { value: true },
+    });
+    const tournamentMeta = parseTournamentMeta(metaRow?.value);
+    const isOpenRegistration = tournamentMeta.registrationMode === 'OPEN_REGISTRATION';
+
     const phone1 = normalizePhoneForWhatsApp(data.player1Phone);
     const selectedPlayer2 = data.player2UserId && data.player2UserId.length > 0 ? await prisma.user.findFirst({
       where: { id: data.player2UserId, role: 'PLAYER', isActive: true },
@@ -285,44 +292,48 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
       }
 
       let placeholder = null;
-      if (data.teamId && data.teamId.length > 0) {
-        placeholder = await tx.tournamentTeam.findFirst({
-          where: { id: data.teamId, categoryId, player1: { phone: 'DUMMY_PLAZA' } },
-        });
-        if (!placeholder) throw new Error('INVALID_SLOT');
-      }
+      const allowSlotSelection = !isOpenRegistration || (isAdmin && Boolean(data.teamId || data.preferredGroupId));
 
-      // Si seleccionó una zona preferida y no tenía placeholder directo
-      if (!placeholder && data.preferredGroupId) {
-        const freeSlot = await tx.tournamentGroupTeam.findFirst({
-          where: {
-            groupId: data.preferredGroupId,
-            team: { player1: { phone: 'DUMMY_PLAZA' } }
-          },
-          include: { team: true }
-        });
-        if (freeSlot) {
-          placeholder = freeSlot.team;
-        } else {
-          const groupExists = await tx.tournamentGroup.findFirst({
-            where: { id: data.preferredGroupId, categoryId },
-            select: { id: true },
+      if (allowSlotSelection) {
+        if (data.teamId && data.teamId.length > 0) {
+          placeholder = await tx.tournamentTeam.findFirst({
+            where: { id: data.teamId, categoryId, player1: { phone: 'DUMMY_PLAZA' } },
           });
-          if (groupExists) {
-            throw new Error('ZONE_FULL');
+          if (!placeholder) throw new Error('INVALID_SLOT');
+        }
+
+        // Si seleccionó una zona preferida y no tenía placeholder directo
+        if (!placeholder && data.preferredGroupId) {
+          const freeSlot = await tx.tournamentGroupTeam.findFirst({
+            where: {
+              groupId: data.preferredGroupId,
+              team: { player1: { phone: 'DUMMY_PLAZA' } }
+            },
+            include: { team: true }
+          });
+          if (freeSlot) {
+            placeholder = freeSlot.team;
+          } else {
+            const groupExists = await tx.tournamentGroup.findFirst({
+              where: { id: data.preferredGroupId, categoryId },
+              select: { id: true },
+            });
+            if (groupExists) {
+              throw new Error('ZONE_FULL');
+            }
           }
         }
-      }
 
-      // Si no seleccionó slot ni zona, buscar si la categoría tiene plazas libres (dummy) generadas para auto-asignar
-      if (!placeholder) {
-        placeholder = await tx.tournamentTeam.findFirst({
-          where: {
-            categoryId,
-            player1: { phone: 'DUMMY_PLAZA' }
-          },
-          orderBy: { name: 'asc' }
-        });
+        // En modalidad CHOOSE_ZONE_SCHEDULE, si no seleccionó slot ni zona, buscar plaza libre auto-asignable
+        if (!placeholder && !isOpenRegistration) {
+          placeholder = await tx.tournamentTeam.findFirst({
+            where: {
+              categoryId,
+              player1: { phone: 'DUMMY_PLAZA' }
+            },
+            orderBy: { name: 'asc' }
+          });
+        }
       }
 
       if (tournament.maxTeams && !placeholder) {
