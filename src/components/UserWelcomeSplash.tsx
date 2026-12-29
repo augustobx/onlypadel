@@ -3,7 +3,7 @@
 import { skipRegistration } from "@/actions/user-auth";
 import type { TenantBranding } from "@/lib/branding";
 import BrandBackground from "@/components/BrandBackground";
-import { ArrowRight, CalendarDays, CheckCircle2, Clock3, ShieldCheck, Trophy } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, Clock3, HelpCircle, ShieldCheck, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -45,6 +45,16 @@ export default function UserWelcomeSplash({
       />
 
       <div className="relative z-10 w-full max-w-md bg-card/95 backdrop-blur-xl text-card-foreground min-h-screen md:min-h-0 md:rounded-[2.5rem] md:shadow-2xl md:border md:border-border overflow-hidden flex flex-col items-center justify-center px-7 py-10 text-center">
+        <a
+          href="/manual-onlypadel.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Manual de usuario y guía OnlyPadel"
+          aria-label="Manual de usuario OnlyPadel"
+          className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-muted/80 hover:bg-muted border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-all active:scale-95"
+        >
+          <HelpCircle className="w-4 h-4" />
+        </a>
         <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[var(--color-primary)]/15 to-transparent pointer-events-none" />
 
         {hasClubLogo ? (

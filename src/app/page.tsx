@@ -31,7 +31,12 @@ export default async function HomePage() {
           <p className="text-emerald-400 font-black tracking-[0.3em] text-sm">ONLYPADEL</p>
           <h1 className="text-5xl md:text-7xl font-black mt-5">Tu club, completamente online.</h1>
           <p className="text-slate-400 text-lg md:text-xl mt-6">Reservas, socios, torneos, rankings y operación diaria en una plataforma SaaS segura para cada club.</p>
-          <Link href="/superadmin/login" className="inline-block mt-9 rounded-2xl bg-emerald-500 px-7 py-4 font-black text-slate-950">Acceso de plataforma</Link>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/superadmin/login" className="inline-block rounded-2xl bg-emerald-500 px-7 py-4 font-black text-slate-950">Acceso de plataforma</Link>
+            <a href="/manual-onlypadel.html" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-900 hover:bg-slate-800 px-6 py-4 font-bold text-slate-200 transition-colors">
+              <span>?</span> Manual y Funcionalidades
+            </a>
+          </div>
         </div>
       </main>
     );
