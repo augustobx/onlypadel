@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { TournamentMatchView } from '@/lib/tournaments/types';
+import { formatSetColumns } from '@/lib/tournaments/rules';
 
 export default function TournamentBracket({ matches, format }: { matches: TournamentMatchView[]; format?: string }) {
   if (format === 'ROUND_ROBIN') {
@@ -9,7 +10,7 @@ export default function TournamentBracket({ matches, format }: { matches: Tourna
   }
 
   // Filtrar solo partidos de bracket (no de grupos)
-  const bracketMatches = matches.filter((m) => !m.groupId);
+  const bracketMatches = matches.filter((m) => !m.groupId && m.status !== 'CANCELLED');
   if (bracketMatches.length === 0) return null;
 
   // Agrupar por ronda
@@ -31,6 +32,7 @@ export default function TournamentBracket({ matches, format }: { matches: Tourna
               {roundMatches.map((match) => {
                 const isBye = match.scoreTeam1 === 'BYE' || match.scoreTeam2 === 'BYE';
                 if (isBye) return null; // No mostrar BYEs
+                const cols = formatSetColumns(match.scoreTeam1, match.scoreTeam2);
 
                 return (
                   <div key={match.id} className="relative">
@@ -42,13 +44,13 @@ export default function TournamentBracket({ matches, format }: { matches: Tourna
                         <span className={`text-sm truncate pr-2 ${match.winnerId === match.team1Id && match.winnerId ? 'font-bold text-emerald-400' : 'text-slate-300'}`}>
                           {match.team1?.name || 'TBD'}
                         </span>
-                        <span className="font-mono font-bold text-sm tabular-nums text-slate-400">{match.scoreTeam1 ?? '-'}</span>
+                        <span className="font-mono font-bold text-sm tabular-nums text-slate-200 tracking-wider shrink-0">{cols.team1}</span>
                       </div>
                       <div className={`flex justify-between items-center px-3 py-2.5 ${match.winnerId === match.team2Id && match.winnerId ? 'bg-emerald-500/10' : ''}`}>
                         <span className={`text-sm truncate pr-2 ${match.winnerId === match.team2Id && match.winnerId ? 'font-bold text-emerald-400' : 'text-slate-300'}`}>
                           {match.team2?.name || 'TBD'}
                         </span>
-                        <span className="font-mono font-bold text-sm tabular-nums text-slate-400">{match.scoreTeam2 ?? '-'}</span>
+                        <span className="font-mono font-bold text-sm tabular-nums text-slate-200 tracking-wider shrink-0">{cols.team2}</span>
                       </div>
                     </div>
                   </div>

@@ -45,6 +45,63 @@ export async function getPublicTournaments() {
   }
 }
 
+const PUBLIC_PLAYER_SELECT = {
+  id: true,
+  name: true,
+  lastName: true,
+  category: true,
+  phone: true,
+} as const;
+
+type PublicPlayerLike = {
+  id: string;
+  name: string | null;
+  lastName: string | null;
+  category?: string | null;
+  phone: string | null;
+};
+
+type PublicTeamLike = {
+  name: string | null;
+  phone1?: string | null;
+  phone2?: string | null;
+  player1Id?: string;
+  player2Id?: string | null;
+  player1?: PublicPlayerLike | null;
+  player2?: PublicPlayerLike | null;
+};
+
+function sanitizePublicTeam(
+  team: PublicTeamLike | null | undefined,
+  hideRivalNames: boolean,
+  currentUserId?: string
+) {
+  if (!team) return;
+  const isDummy = team.player1?.phone === 'DUMMY_PLAZA';
+  team.phone1 = null;
+  team.phone2 = null;
+  if (!isDummy) {
+    if (team.player1) team.player1.phone = null;
+    if (team.player2) team.player2.phone = null;
+  }
+  if (hideRivalNames && !isDummy) {
+    const isOwnTeam = Boolean(
+      currentUserId && (team.player1Id === currentUserId || team.player2Id === currentUserId)
+    );
+    if (!isOwnTeam) {
+      team.name = 'Plaza Reservada';
+      if (team.player1) {
+        team.player1.name = 'Jugador';
+        team.player1.lastName = 'Inscripto';
+      }
+      if (team.player2) {
+        team.player2.name = 'Jugador';
+        team.player2.lastName = 'Inscripto';
+      }
+    }
+  }
+}
+
 export async function getTournamentDetails(id: string) {
   try {
     const tournament = await prisma.tournament.findUnique({
@@ -52,20 +109,31 @@ export async function getTournamentDetails(id: string) {
       include: {
         categories: {
           include: {
-            teams: { include: { player1: true, player2: true } },
+            teams: { include: { player1: { select: PUBLIC_PLAYER_SELECT }, player2: { select: PUBLIC_PLAYER_SELECT } } },
             matches: {
               include: {
-                team1: { include: { player1: true, player2: true } },
-                team2: { include: { player1: true, player2: true } },
-                winner: { include: { player1: true, player2: true } },
-                court: true,
+                team1: { include: { player1: { select: PUBLIC_PLAYER_SELECT }, player2: { select: PUBLIC_PLAYER_SELECT } } },
+                team2: { include: { player1: { select: PUBLIC_PLAYER_SELECT }, player2: { select: PUBLIC_PLAYER_SELECT } } },
+                winner: { include: { player1: { select: PUBLIC_PLAYER_SELECT }, player2: { select: PUBLIC_PLAYER_SELECT } } },
+                court: { select: { id: true, name: true } },
               },
               orderBy: [{ startTime: 'asc' }, { matchOrder: 'asc' }]
             },
             groups: {
               include: {
-                teams: { include: { team: { include: { player1: true, player2: true } } }, orderBy: [{ points: 'desc' }, { matchesWon: 'desc' }, { setsWon: 'desc' }, { setsLost: 'asc' }, { gamesWon: 'desc' }, { gamesLost: 'asc' }] },
-                matches: { include: { team1: true, team2: true } }
+                teams: {
+                  include: {
+                    team: { include: { player1: { select: PUBLIC_PLAYER_SELECT }, player2: { select: PUBLIC_PLAYER_SELECT } } }
+                  },
+                  orderBy: [{ points: 'desc' }, { matchesWon: 'desc' }, { setsWon: 'desc' }, { setsLost: 'asc' }, { gamesWon: 'desc' }, { gamesLost: 'asc' }]
+                },
+                matches: {
+                  include: {
+                    team1: { include: { player1: { select: PUBLIC_PLAYER_SELECT }, player2: { select: PUBLIC_PLAYER_SELECT } } },
+                    team2: { include: { player1: { select: PUBLIC_PLAYER_SELECT }, player2: { select: PUBLIC_PLAYER_SELECT } } },
+                    court: { select: { id: true, name: true } },
+                  }
+                }
               },
               orderBy: { name: 'asc' }
             }
@@ -83,35 +151,22 @@ export async function getTournamentDetails(id: string) {
         const hideRivalNames = !category.isZonesPublished;
 
         for (const team of category.teams) {
-          if (team.player1.phone !== 'DUMMY_PLAZA') {
-            team.player1.phone = null;
-            if (team.player2) team.player2.phone = null;
-          }
-          if (hideRivalNames && team.player1.phone !== 'DUMMY_PLAZA') {
-            const isOwnTeam = currentUserId && (team.player1Id === currentUserId || team.player2Id === currentUserId);
-            if (!isOwnTeam) {
-              team.name = 'Plaza Reservada';
-              if (team.player1) { team.player1.name = 'Jugador'; team.player1.lastName = 'Inscripto'; }
-              if (team.player2) { team.player2.name = 'Jugador'; team.player2.lastName = 'Inscripto'; }
-            }
-          }
+          sanitizePublicTeam(team, hideRivalNames, currentUserId);
+        }
+
+        for (const match of category.matches) {
+          sanitizePublicTeam(match.team1, hideRivalNames, currentUserId);
+          sanitizePublicTeam(match.team2, hideRivalNames, currentUserId);
+          sanitizePublicTeam(match.winner, hideRivalNames, currentUserId);
         }
 
         for (const group of category.groups) {
           for (const placement of group.teams) {
-            const isDummy = placement.team.player1.phone === 'DUMMY_PLAZA';
-            if (!isDummy) {
-              placement.team.player1.phone = null;
-              if (placement.team.player2) placement.team.player2.phone = null;
-            }
-            if (hideRivalNames && !isDummy) {
-              const isOwnTeam = currentUserId && (placement.team.player1Id === currentUserId || placement.team.player2Id === currentUserId);
-              if (!isOwnTeam) {
-                placement.team.name = 'Plaza Reservada';
-                if (placement.team.player1) { placement.team.player1.name = 'Jugador'; placement.team.player1.lastName = 'Inscripto'; }
-                if (placement.team.player2) { placement.team.player2.name = 'Jugador'; placement.team.player2.lastName = 'Inscripto'; }
-              }
-            }
+            sanitizePublicTeam(placement.team, hideRivalNames, currentUserId);
+          }
+          for (const match of group.matches) {
+            sanitizePublicTeam(match.team1, hideRivalNames, currentUserId);
+            sanitizePublicTeam(match.team2, hideRivalNames, currentUserId);
           }
         }
       }
@@ -204,6 +259,14 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
         });
         if (freeSlot) {
           placeholder = freeSlot.team;
+        } else {
+          const groupExists = await tx.tournamentGroup.findFirst({
+            where: { id: data.preferredGroupId, categoryId },
+            select: { id: true },
+          });
+          if (groupExists) {
+            throw new Error('ZONE_FULL');
+          }
         }
       }
 
@@ -306,6 +369,27 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
         }
       }
 
+      if (p1.id === p2.id) {
+        throw new Error('SAME_PLAYER');
+      }
+
+      // Validar que ninguno de los dos usuarios (por ID) ya esté inscripto en esta categoría
+      const duplicateByUser = await tx.tournamentTeam.findFirst({
+        where: {
+          categoryId,
+          NOT: { player1: { phone: 'DUMMY_PLAZA' } },
+          OR: [
+            { player1Id: p1.id },
+            { player2Id: p1.id },
+            { player1Id: p2.id },
+            { player2Id: p2.id },
+          ],
+        },
+      });
+      if (duplicateByUser && duplicateByUser.id !== data.teamId) {
+        throw new Error('PLAYER_ALREADY_REGISTERED');
+      }
+
       // --- CONTROL ESTRICTO DE CATEGORÍAS ---
       const p1Category = p1.category || '8va';
       const p2Category = p2.category || data.player2Category || '8va';
@@ -341,14 +425,18 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
 
     revalidatePath(`/torneos/${tournamentId}`);
     revalidatePath(`/admin/torneos/${tournamentId}`);
+    revalidatePath('/admin/m/torneos', 'layout');
+    revalidatePath('/tv');
 
     return { success: true, teamId };
   } catch (error: any) {
     console.error('registerTeam error:', error?.message || error);
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.startsWith('CATEGORY_INVALID:')) return { success: false, error: msg.replace('CATEGORY_INVALID:', '') };
+    if (msg === 'SAME_PLAYER') return { success: false, error: 'Los dos jugadores deben ser personas diferentes' };
     if (msg === 'PLAYER_ALREADY_REGISTERED') return { success: false, error: 'Uno de los jugadores ya está inscripto en esta categoría' };
     if (msg === 'INVALID_SLOT') return { success: false, error: 'La plaza seleccionada ya no está disponible' };
+    if (msg === 'ZONE_FULL') return { success: false, error: 'La zona seleccionada ya no tiene plazas disponibles. Elegí otra zona.' };
     if (msg === 'TOURNAMENT_FULL') return { success: false, error: 'Se alcanzó el cupo máximo de parejas' };
     // Surface the Prisma P2028 (transaction expired) or any known error code
     if (msg.includes('P2028') || msg.includes('expired transaction')) {
@@ -373,6 +461,8 @@ export async function searchRegisteredUsers(query: string) {
     const users = await prisma.user.findMany({
       where: {
         role: 'PLAYER',
+        isActive: true,
+        NOT: { phone: 'DUMMY_PLAZA' },
         OR: [
           { name: { contains: cleanQuery } },
           { lastName: { contains: cleanQuery } },

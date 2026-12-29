@@ -22,7 +22,7 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
   const router = useRouter();
   const [loading, setLoading] = useState<string | null>(null);
   const [newCatName, setNewCatName] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState<'config' | 'equipos' | 'zonas' | 'llaves' | 'mesa'>('config');
   
   // #9 — Edit category name
@@ -32,7 +32,11 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
   const handleStatusChange = async (newStatus: string) => {
     setLoading('status');
     const result = await updateTournamentStatus(tournament.id, newStatus);
-    setFeedback(result.success ? 'Estado actualizado correctamente.' : result.error || 'No se pudo cambiar el estado.');
+    setFeedback(
+      result.success
+        ? { type: 'ok', text: 'Estado actualizado correctamente.' }
+        : { type: 'err', text: result.error || 'No se pudo cambiar el estado.' }
+    );
     setLoading(null);
     router.refresh();
   };
@@ -40,8 +44,13 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
   const handleCreateCategory = async () => {
     if (!newCatName.trim()) return;
     setLoading('create_cat');
-    await createCategory(tournament.id, newCatName.trim(), null, tournament.format);
-    setNewCatName('');
+    const result = await createCategory(tournament.id, newCatName.trim(), null, tournament.format);
+    if (result.success) {
+      setNewCatName('');
+      setFeedback({ type: 'ok', text: 'Categoría creada correctamente.' });
+    } else {
+      setFeedback({ type: 'err', text: result.error || 'No se pudo crear la categoría.' });
+    }
     setLoading(null);
     router.refresh();
   };
@@ -49,7 +58,12 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
   const handleDeleteCategory = async (catId: string) => {
     if (!confirm('¿Eliminar esta categoría y todos sus datos?')) return;
     setLoading(catId);
-    await deleteCategory(catId);
+    const result = await deleteCategory(catId);
+    setFeedback(
+      result.success
+        ? { type: 'ok', text: 'Categoría eliminada.' }
+        : { type: 'err', text: result.error || 'No se pudo eliminar la categoría.' }
+    );
     setLoading(null);
     router.refresh();
   };
@@ -58,9 +72,14 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
   const handleRenameCategory = async (catId: string) => {
     if (!editCatName.trim()) return;
     setLoading(`rename_${catId}`);
-    await renameCategory(catId, editCatName.trim());
-    setEditingCat(null);
-    setEditCatName('');
+    const result = await renameCategory(catId, editCatName.trim());
+    if (result.success) {
+      setEditingCat(null);
+      setEditCatName('');
+      setFeedback({ type: 'ok', text: 'Categoría renombrada.' });
+    } else {
+      setFeedback({ type: 'err', text: result.error || 'No se pudo renombrar la categoría.' });
+    }
     setLoading(null);
     router.refresh();
   };
@@ -69,11 +88,11 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
     if (!confirm('¿Generar cuadro vacío? Si ya existe uno, se eliminará y se creará de nuevo aleatoriamente.')) return;
     setLoading(categoryId);
     const res = await generateKnockoutBracket(categoryId);
-    if (res.success) {
-      setFeedback(res.message || 'Cuadro generado correctamente.');
-    } else {
-      setFeedback(res.error || 'Error al generar cuadro.');
-    }
+    setFeedback(
+      res.success
+        ? { type: 'ok', text: res.message || 'Cuadro generado correctamente.' }
+        : { type: 'err', text: res.error || 'Error al generar cuadro.' }
+    );
     setLoading(null);
     router.refresh();
   };
@@ -82,11 +101,11 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
     if (!confirm('¿Generar cuadro desde zonas? Se tomarán los 1ros y 2dos de cada zona para armar el cuadro automáticamente.')) return;
     setLoading(`zones_${categoryId}`);
     const res = await generateKnockoutFromZones(categoryId);
-    if (res.success) {
-      setFeedback(res.message || 'Cuadro generado desde zonas correctamente.');
-    } else {
-      setFeedback(res.error || 'Error al generar cuadro desde zonas.');
-    }
+    setFeedback(
+      res.success
+        ? { type: 'ok', text: res.message || 'Cuadro generado desde zonas correctamente.' }
+        : { type: 'err', text: res.error || 'Error al generar cuadro desde zonas.' }
+    );
     setLoading(null);
     router.refresh();
   };
@@ -95,7 +114,11 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
     if (!confirm('¿Programar automáticamente el cuadro usando la disponibilidad real de las canchas?')) return;
     setLoading(`schedule_${categoryId}`);
     const result = await autoScheduleKnockout(categoryId);
-    setFeedback(result.success ? result.message || 'Cronograma generado.' : result.error || 'No se pudo generar el cronograma.');
+    setFeedback(
+      result.success
+        ? { type: 'ok', text: result.message || 'Cronograma generado.' }
+        : { type: 'err', text: result.error || 'No se pudo generar el cronograma.' }
+    );
     setLoading(null);
     router.refresh();
   };
@@ -143,9 +166,22 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
       </div>
 
       {feedback && (
-        <div className="p-4 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 rounded-xl border border-emerald-200 dark:border-emerald-800 text-sm font-bold flex justify-between items-center shadow-sm">
-          <span>{feedback}</span>
-          <button onClick={() => setFeedback(null)} className="text-emerald-500 hover:text-emerald-700 bg-emerald-100 dark:bg-emerald-800/50 rounded-full w-6 h-6 flex items-center justify-center">✕</button>
+        <div className={`p-4 rounded-xl border text-sm font-bold flex justify-between items-center shadow-sm ${
+          feedback.type === 'err'
+            ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+            : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+        }`}>
+          <span>{feedback.text}</span>
+          <button
+            onClick={() => setFeedback(null)}
+            className={`rounded-full w-6 h-6 flex items-center justify-center ${
+              feedback.type === 'err'
+                ? 'text-red-500 hover:text-red-700 bg-red-100 dark:bg-red-800/50'
+                : 'text-emerald-500 hover:text-emerald-700 bg-emerald-100 dark:bg-emerald-800/50'
+            }`}
+          >
+            ✕
+          </button>
         </div>
       )}
 

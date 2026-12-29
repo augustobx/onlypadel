@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { updateMatchTeam } from '@/actions/tournament-engine';
 import { useRouter } from 'next/navigation';
+import { formatSetColumns } from '@/lib/tournaments/rules';
 import type { TournamentCategoryView, TournamentMatchView } from '@/lib/tournaments/types';
 
 export default function TournamentBracketView({ category }: { category: TournamentCategoryView }) {
@@ -49,16 +50,34 @@ export default function TournamentBracketView({ category }: { category: Tourname
                 {matchesInRound[0]?.roundName || `Ronda ${roundNum}`}
               </h4>
               
-              {matchesInRound.map(match => (
-                <div key={match.id} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 shadow-sm relative flex flex-col justify-center">
-                  {match.startTime && (
-                    <div className="text-[10px] text-slate-400 mb-2 font-medium flex items-center justify-center gap-1 border-b border-slate-100 dark:border-slate-700 pb-1">
-                      {new Date(match.startTime).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} hs
+              {matchesInRound.map(match => {
+                const isLocked = match.status !== 'SCHEDULED' || Boolean(match.winnerId);
+                const isBye = match.scoreTeam1 === 'BYE' || match.scoreTeam2 === 'BYE';
+                const cols = formatSetColumns(match.scoreTeam1, match.scoreTeam2);
+                const isT1Winner = Boolean(match.winnerId && match.winnerId === match.team1Id);
+                const isT2Winner = Boolean(match.winnerId && match.winnerId === match.team2Id);
+
+                return (
+                <div key={match.id} className={`bg-white dark:bg-slate-800 border rounded-xl p-3 shadow-sm relative flex flex-col justify-center ${
+                  match.status === 'IN_PROGRESS'
+                    ? 'border-red-400 ring-1 ring-red-400/30'
+                    : match.status === 'COMPLETED'
+                      ? 'border-emerald-300 dark:border-emerald-800'
+                      : 'border-slate-200 dark:border-slate-700'
+                }`}>
+                  {(match.startTime || match.court?.name || isBye) && (
+                    <div className="text-[10px] text-slate-400 mb-2 font-medium flex items-center justify-between gap-1 border-b border-slate-100 dark:border-slate-700 pb-1">
+                      <span>
+                        {match.startTime
+                          ? `${new Date(match.startTime).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} hs`
+                          : isBye ? 'Pase libre (BYE)' : ''}
+                      </span>
+                      {match.court?.name && <span className="font-bold text-slate-500 dark:text-slate-300">{match.court.name}</span>}
                     </div>
                   )}
-                  {/* Selector Equipo 1 (Solo Ronda 1) */}
-                  <div className="border-b border-slate-100 dark:border-slate-700 pb-2 mb-2">
-                    {roundNum === 1 ? (
+                  {/* Selector Equipo 1 (Solo Ronda 1 si está SCHEDULED) */}
+                  <div className={`border-b border-slate-100 dark:border-slate-700 pb-2 mb-2 flex items-center justify-between gap-2 ${isT1Winner ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                    {roundNum === 1 && !isLocked ? (
                       <select 
                         className="w-full text-sm bg-transparent outline-none font-bold text-slate-700 dark:text-slate-200"
                         value={match.team1Id || ''}
@@ -71,15 +90,18 @@ export default function TournamentBracketView({ category }: { category: Tourname
                         ))}
                       </select>
                     ) : (
-                      <div className="text-sm font-bold text-slate-700 dark:text-slate-200 truncate">
-                        {match.team1?.name || <span className="text-slate-400 font-normal italic">Por definir</span>}
+                      <div className={`text-sm font-bold truncate ${isT1Winner ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                        {isT1Winner ? '🏆 ' : ''}{match.team1?.name || <span className="text-slate-400 font-normal italic">{isBye ? 'BYE' : 'Por definir'}</span>}
                       </div>
+                    )}
+                    {match.scoreTeam1 && !isBye && (
+                      <span className="font-mono text-xs font-black text-slate-600 dark:text-slate-300 shrink-0 tracking-wider">{cols.team1}</span>
                     )}
                   </div>
 
-                  {/* Selector Equipo 2 (Solo Ronda 1) */}
-                  <div>
-                    {roundNum === 1 ? (
+                  {/* Selector Equipo 2 (Solo Ronda 1 si está SCHEDULED) */}
+                  <div className={`flex items-center justify-between gap-2 ${isT2Winner ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                    {roundNum === 1 && !isLocked ? (
                       <select 
                         className="w-full text-sm bg-transparent outline-none font-bold text-slate-700 dark:text-slate-200"
                         value={match.team2Id || ''}
@@ -92,9 +114,12 @@ export default function TournamentBracketView({ category }: { category: Tourname
                         ))}
                       </select>
                     ) : (
-                      <div className="text-sm font-bold text-slate-700 dark:text-slate-200 truncate">
-                        {match.team2?.name || <span className="text-slate-400 font-normal italic">Por definir</span>}
+                      <div className={`text-sm font-bold truncate ${isT2Winner ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                        {isT2Winner ? '🏆 ' : ''}{match.team2?.name || <span className="text-slate-400 font-normal italic">{isBye ? 'BYE' : 'Por definir'}</span>}
                       </div>
+                    )}
+                    {match.scoreTeam2 && !isBye && (
+                      <span className="font-mono text-xs font-black text-slate-600 dark:text-slate-300 shrink-0 tracking-wider">{cols.team2}</span>
                     )}
                   </div>
 
@@ -106,7 +131,8 @@ export default function TournamentBracketView({ category }: { category: Tourname
                     <div className="absolute top-1/2 -left-4 w-4 h-[2px] bg-slate-300 dark:bg-slate-600"></div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           );
         })}

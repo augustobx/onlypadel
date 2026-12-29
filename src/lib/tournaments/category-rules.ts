@@ -43,12 +43,27 @@ export function normalizeCategory(cat?: string | null): string {
  * Valida la habilitación de un jugador o pareja según la modalidad del torneo
  */
 export function validatePairCategory(
-  categoryType: 'CATEGORIA_UNICA' | 'SUMA' | string,
+  categoryType: 'CATEGORIA_UNICA' | 'SUMA' | 'LIBRE' | string,
   baseCategoryOrTarget: string | null | undefined,
   targetSum: number | null | undefined,
   p1CategoryRaw: string | null | undefined,
   p2CategoryRaw: string | null | undefined
 ): CategoryValidationResult {
+  // --- MODALIDAD LIBRE / ABIERTA ---
+  if (categoryType === 'LIBRE') {
+    return { valid: true };
+  }
+
+  // Si es CATEGORIA_UNICA (o sin modalidad) pero el nombre/base no corresponde a 1ra..8va
+  // (ej: "Libre", "Damas", "Mixto", "Principiantes"), tratar como categoría abierta.
+  if (categoryType === 'CATEGORIA_UNICA' || !categoryType) {
+    const target = normalizeCategory(baseCategoryOrTarget);
+    const targetRank = CATEGORY_RANKS[target];
+    if (!targetRank) {
+      return { valid: true };
+    }
+  }
+
   const p1 = normalizeCategory(p1CategoryRaw);
   const p2 = normalizeCategory(p2CategoryRaw);
 
@@ -73,10 +88,6 @@ export function validatePairCategory(
   if (categoryType === 'CATEGORIA_UNICA' || !categoryType) {
     const target = normalizeCategory(baseCategoryOrTarget);
     const targetRank = CATEGORY_RANKS[target];
-
-    if (!targetRank) {
-      return { valid: false, error: `Categoría del torneo no reconocida (${baseCategoryOrTarget}).` };
-    }
 
     // Regla de Jugador individual contra categoría del torneo:
     const checkPlayer = (playerRank: number, playerCat: string, playerName: string): CategoryValidationResult => {

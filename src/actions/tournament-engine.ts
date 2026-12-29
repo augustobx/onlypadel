@@ -6,18 +6,26 @@ import { requireAdmin } from '@/lib/admin-auth';
 import type { TournamentFormat } from '@prisma/client';
 import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { compareStandings, createFirstRoundSlots, parseScore, validateScore, mirrorScore } from '@/lib/tournaments/rules';
-import { validatePairCategory } from '@/lib/tournaments/category-rules';
+import { compareStandings, createFirstRoundSlots, createSeededKnockoutSlots, parseScore, validateScore, mirrorScore } from '@/lib/tournaments/rules';
+import { validatePairCategory, normalizeCategory, CATEGORY_RANKS } from '@/lib/tournaments/category-rules';
 import { normalizePhoneForWhatsApp } from '@/lib/whatsapp/notifications';
+import { Prisma } from '@prisma/client';
 
 // ============================================================
 // HELPERS
 // ============================================================
 
 function revalidateTournamentPaths() {
-  revalidatePath('/admin/torneos');
-  revalidatePath('/torneos');
+  revalidatePath('/admin/torneos', 'layout');
+  revalidatePath('/admin/m/torneos', 'layout');
+  revalidatePath('/torneos', 'layout');
   revalidatePath('/tv');
+}
+
+function parseArgentinaDateTime(value: string): Date {
+  const trimmed = value.trim();
+  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(trimmed);
+  return new Date(hasTz ? trimmed : `${trimmed}-03:00`);
 }
 
 function getRoundNames(totalRounds: number): { [key: number]: string } {
@@ -104,11 +112,32 @@ async function assertCourtAvailable(
   courtId: string,
   startTime: Date,
   excludeMatchId?: string,
+  durationMinutes: number = DEFAULT_MATCH_DURATION_MINUTES,
 ) {
-  if (!courtId || Number.isNaN(startTime.getTime())) return;
-  const endTime = new Date(startTime.getTime() + DEFAULT_MATCH_DURATION_MINUTES * 60_000);
+  if (!courtId) throw new Error('COURT_NOT_AVAILABLE');
+  if (Number.isNaN(startTime.getTime())) throw new Error('INVALID_START_TIME');
+
+  const safeDuration = Math.max(15, durationMinutes);
+  const windowStart = new Date(startTime.getTime() - safeDuration * 60_000);
+  const endTime = new Date(startTime.getTime() + safeDuration * 60_000);
+
   const court = await tx.court.findFirst({ where: { id: courtId, isActive: true } });
-  if (!court) return;
+  if (!court) throw new Error('COURT_NOT_AVAILABLE');
+
+  // Verificar colisión con otros partidos de torneo en la misma cancha
+  const conflictingMatch = await tx.tournamentMatch.findFirst({
+    where: {
+      courtId,
+      status: { not: 'CANCELLED' },
+      ...(excludeMatchId ? { id: { not: excludeMatchId } } : {}),
+      startTime: {
+        gt: windowStart,
+        lt: endTime,
+      },
+    },
+    select: { id: true },
+  });
+  if (conflictingMatch) throw new Error('COURT_CONFLICT_TOURNAMENT');
 
   // El torneo tiene prioridad absoluta: cancelamos y liberamos turnos regulares en conflicto
   await tx.booking.updateMany({
@@ -144,12 +173,13 @@ async function buildKnockout(
   tx: TournamentDb,
   categoryId: string,
   teams: { id: string }[],
+  customFirstRoundSlots?: ([{ id: string } | null, { id: string } | null])[],
 ) {
   if (teams.length < 2) throw new Error('NOT_ENOUGH_TEAMS');
-  const bracketSize = 2 ** Math.ceil(Math.log2(teams.length));
+  const firstRoundSlots = customFirstRoundSlots ?? createFirstRoundSlots(teams);
+  const bracketSize = firstRoundSlots.length * 2;
   const totalRounds = Math.log2(bracketSize);
   const roundNames = getRoundNames(totalRounds);
-  const firstRoundSlots = createFirstRoundSlots(teams);
 
   const rounds: string[][] = [];
   const firstRound: string[] = [];
@@ -209,17 +239,59 @@ async function buildKnockout(
 // ============================================================
 // CREAR CATEGORÍA
 // ============================================================
-export async function createCategory(tournamentId: string, name: string, level: number | null, format: TournamentFormat) {
+export async function createCategory(
+  tournamentId: string,
+  name: string,
+  level: number | null,
+  format: TournamentFormat,
+  options?: {
+    categoryType?: 'CATEGORIA_UNICA' | 'SUMA' | 'LIBRE';
+    baseCategory?: string | null;
+    targetSum?: number | null;
+  }
+) {
   try {
     await requireAdmin();
+    const cleanName = name.trim();
+    if (!cleanName) return { success: false, error: 'El nombre de la categoría es obligatorio' };
+
+    // Inferir modalidad automáticamente si no se especificó
+    let categoryType = options?.categoryType;
+    let baseCategory = options?.baseCategory ?? null;
+    let targetSum = options?.targetSum ?? null;
+
+    if (!categoryType) {
+      const sumMatch = cleanName.match(/^suma\s*(\d+)/i);
+      const normalized = normalizeCategory(cleanName);
+      if (sumMatch) {
+        categoryType = 'SUMA';
+        targetSum = Number(sumMatch[1]) || 15;
+      } else if (CATEGORY_RANKS[normalized]) {
+        categoryType = 'CATEGORIA_UNICA';
+        baseCategory = normalized;
+      } else {
+        categoryType = 'LIBRE';
+      }
+    }
+
     await prisma.tournamentCategory.create({
-      data: { tournamentId, name, level, format }
+      data: {
+        tournamentId,
+        name: cleanName,
+        level,
+        format,
+        categoryType,
+        baseCategory: categoryType === 'CATEGORIA_UNICA' ? baseCategory : null,
+        targetSum: categoryType === 'SUMA' ? (targetSum || 15) : null,
+      }
     });
-    revalidatePath(`/admin/torneos/${tournamentId}`);
-    revalidatePath('/torneos');
+    revalidateTournamentPaths();
     return { success: true };
   } catch (error) {
     console.error(error);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return { success: false, error: `Ya existe una categoría llamada "${name.trim()}" en este torneo.` };
+    }
     return { success: false, error: 'Error al crear categoría' };
   }
 }
@@ -280,6 +352,20 @@ export async function deleteTeam(teamId: string) {
     });
     if (!team) return { success: false, error: 'Equipo no encontrado' };
 
+    // Bloquear eliminación si la pareja ya tiene partidos en juego o finalizados
+    const playedMatchCount = await prisma.tournamentMatch.count({
+      where: {
+        OR: [{ team1Id: teamId }, { team2Id: teamId }],
+        status: { in: ['IN_PROGRESS', 'COMPLETED'] },
+      },
+    });
+    if (playedMatchCount > 0) {
+      return {
+        success: false,
+        error: 'No se puede eliminar una pareja que ya tiene partidos en juego o finalizados. Revertí los resultados primero.',
+      };
+    }
+
     // Si el equipo está en una zona con partidos generados, podemos liberar la plaza (volver a Plaza Libre)
     // para preservar el cronograma, canchas y fixture del torneo
     const matchCount = await prisma.tournamentMatch.count({
@@ -301,21 +387,35 @@ export async function deleteTeam(teamId: string) {
       const group = team.groupPlacements[0].group;
       const groupLetter = group ? group.name.replace('Zona ', '').trim() : 'A';
 
-      await prisma.tournamentTeam.update({
-        where: { id: teamId },
-        data: {
-          name: `Plaza libre ${groupLetter}`,
-          player1Id: dummyUser.id,
-          player2Id: null,
-          phone1: null,
-          phone2: null,
-          isPaid: false,
-        }
+      await prisma.$transaction(async (tx) => {
+        await tx.tournamentTeam.update({
+          where: { id: teamId },
+          data: {
+            name: `Plaza libre ${groupLetter}`,
+            player1Id: dummyUser.id,
+            player2Id: null,
+            phone1: null,
+            phone2: null,
+            isPaid: false,
+          }
+        });
+        await tx.tournamentGroupTeam.updateMany({
+          where: { teamId },
+          data: {
+            points: 0,
+            matchesPlayed: 0,
+            matchesWon: 0,
+            matchesLost: 0,
+            setsWon: 0,
+            setsLost: 0,
+            gamesWon: 0,
+            gamesLost: 0,
+            rank: null,
+          },
+        });
       });
 
       revalidateTournamentPaths();
-      revalidatePath(`/admin/torneos/${team.category.tournamentId}`);
-      revalidatePath('/torneos');
       return { success: true };
     }
 
@@ -485,10 +585,12 @@ export async function updateMatchScore(matchId: string, scoreTeam1: string, scor
       if (match.groupId) await recomputeGroupStandings(tx, match.groupId);
       if (match.nextMatchId) {
         const nextMatch = await tx.tournamentMatch.findUnique({ where: { id: match.nextMatchId } });
-        if (nextMatch?.status !== 'SCHEDULED') throw new Error('DOWNSTREAM_ALREADY_STARTED');
-        const slot = await getFeederSlot(tx, match.id, match.nextMatchId);
-        if (nextMatch?.[slot] && nextMatch[slot] !== winnerId) throw new Error('DOWNSTREAM_SLOT_OCCUPIED');
-        await tx.tournamentMatch.update({ where: { id: match.nextMatchId }, data: { [slot]: winnerId } });
+        if (nextMatch) {
+          if (nextMatch.status !== 'SCHEDULED') throw new Error('DOWNSTREAM_ALREADY_STARTED');
+          const slot = await getFeederSlot(tx, match.id, match.nextMatchId);
+          if (nextMatch[slot] && nextMatch[slot] !== wId) throw new Error('DOWNSTREAM_SLOT_OCCUPIED');
+          await tx.tournamentMatch.update({ where: { id: match.nextMatchId }, data: { [slot]: wId } });
+        }
       }
     });
 
@@ -574,9 +676,9 @@ export async function updateMatchAssignment(matchId: string, data: { courtId?: s
       const current = await tx.tournamentMatch.findUnique({ where: { id: matchId } });
       if (!current) throw new Error('MATCH_NOT_FOUND');
       const courtId = data.courtId === undefined ? current.courtId : data.courtId || null;
-      const startTime = data.startTime === undefined ? current.startTime : data.startTime ? new Date(data.startTime) : null;
+      const startTime = data.startTime === undefined ? current.startTime : data.startTime ? parseArgentinaDateTime(data.startTime) : null;
       if ((courtId && !startTime) || (!courtId && startTime)) throw new Error('INCOMPLETE_ASSIGNMENT');
-      if (courtId && startTime) await assertCourtAvailable(tx, courtId, startTime, matchId);
+      if (courtId && startTime) await assertCourtAvailable(tx, courtId, startTime, matchId, 45);
       await tx.tournamentMatch.update({ where: { id: matchId }, data: { courtId, startTime } });
     }, { isolationLevel: 'Serializable' });
     revalidateTournamentPaths();
@@ -723,7 +825,7 @@ export async function generateZonesAndSchedule(categoryId: string, config: {
         if (!zoneConf.name.trim() || !zoneConf.courtId || zoneConf.intervalMinutes < 15) {
           throw new Error('INVALID_ZONE_CONFIG');
         }
-        const zoneStart = new Date(zoneConf.startTime);
+        const zoneStart = parseArgentinaDateTime(zoneConf.startTime);
         if (Number.isNaN(zoneStart.getTime())) throw new Error('INVALID_START_TIME');
         const group = await tx.tournamentGroup.create({
           data: { categoryId, name: zoneConf.name.trim() }
@@ -763,7 +865,7 @@ export async function generateZonesAndSchedule(categoryId: string, config: {
         for (const m of matches) {
           const matchStart = new Date(zoneStart);
           matchStart.setMinutes(matchStart.getMinutes() + matchIndex * zoneConf.intervalMinutes);
-          await assertCourtAvailable(tx, zoneConf.courtId, matchStart);
+          await assertCourtAvailable(tx, zoneConf.courtId, matchStart, undefined, zoneConf.intervalMinutes);
           await tx.tournamentMatch.create({
             data: {
               categoryId,
@@ -804,8 +906,14 @@ export async function generateKnockoutFromZones(categoryId: string) {
     const category = await prisma.tournamentCategory.findUnique({
       where: { id: categoryId },
       include: {
-        matches: true,
+        matches: {
+          include: {
+            team1: { include: { player1: true } },
+            team2: { include: { player1: true } },
+          },
+        },
         groups: {
+          orderBy: { name: 'asc' },
           include: {
             teams: { include: { team: { include: { player1: true } } } }
           }
@@ -815,8 +923,22 @@ export async function generateKnockoutFromZones(categoryId: string) {
 
     if (!category) return { success: false, error: 'Categoría no encontrada.' };
     if (!category.groups.length) return { success: false, error: 'Primero tenés que generar las zonas.' };
-    const groupMatches = category.matches.filter((match) => match.groupId);
-    if (!groupMatches.length || groupMatches.some((match) => match.status !== 'COMPLETED')) {
+
+    // Validar que no haya partidos de llaves ya en juego
+    const knockoutMatches = category.matches.filter((m) => !m.groupId);
+    if (knockoutMatches.some((m) => m.status === 'IN_PROGRESS')) {
+      return { success: false, error: 'No se puede regenerar el cuadro mientras haya partidos eliminatorios en juego.' };
+    }
+
+    // Requerir únicamente los partidos reales de zona (ignorar plazas libres no ocupadas o cancelados)
+    const realGroupMatches = category.matches.filter(
+      (match) =>
+        match.groupId &&
+        match.status !== 'CANCELLED' &&
+        match.team1?.player1?.phone !== 'DUMMY_PLAZA' &&
+        match.team2?.player1?.phone !== 'DUMMY_PLAZA'
+    );
+    if (!realGroupMatches.length || realGroupMatches.some((match) => match.status !== 'COMPLETED')) {
       return { success: false, error: 'Todos los partidos de zona deben estar completados.' };
     }
 
@@ -849,22 +971,24 @@ export async function generateKnockoutFromZones(categoryId: string) {
       }
     }
 
-    const rankedGroups = category.groups.map((group) => group.teams
-      .filter((placement) => placement.team.player1.phone !== 'DUMMY_PLAZA')
-      .sort(compareStandings));
-    if (rankedGroups.some((group) => group.length < 2)) {
+    const rankedGroups = category.groups.map((group) => ({
+      groupId: group.id,
+      placements: group.teams
+        .filter((placement) => placement.team.player1.phone !== 'DUMMY_PLAZA')
+        .sort(compareStandings),
+    }));
+    if (rankedGroups.some((g) => g.placements.length < 2)) {
       return { success: false, error: 'Cada zona necesita al menos dos parejas confirmadas.' };
     }
 
-    const firsts = rankedGroups.map((group) => group[0].team);
-    const rotatedSeconds = rankedGroups.map((_, index) => rankedGroups[(index + 1) % rankedGroups.length][1].team);
-    const bracketMatches = (2 ** Math.ceil(Math.log2(firsts.length + rotatedSeconds.length))) / 2;
-    const sideOne = [...firsts, ...rotatedSeconds.slice(0, Math.max(0, bracketMatches - firsts.length))];
-    const sideTwo = rotatedSeconds.slice(Math.max(0, bracketMatches - firsts.length));
-    const qualifiedTeams = [...sideOne, ...sideTwo];
+    const firsts = rankedGroups.map((g) => ({ id: g.placements[0].team.id, groupId: g.groupId }));
+    const seconds = rankedGroups.map((g) => ({ id: g.placements[1].team.id, groupId: g.groupId }));
+    const seededSlots = createSeededKnockoutSlots(firsts, seconds);
+    const qualifiedTeams = [...firsts, ...seconds];
+
     const result = await prisma.$transaction(async (tx) => {
       await tx.tournamentMatch.deleteMany({ where: { categoryId, groupId: null } });
-      return buildKnockout(tx, categoryId, qualifiedTeams);
+      return buildKnockout(tx, categoryId, qualifiedTeams, seededSlots);
     });
 
     revalidateTournamentPaths();
@@ -885,6 +1009,8 @@ export async function updateMatchTeam(matchId: string, slot: 'team1Id' | 'team2I
       const match = await tx.tournamentMatch.findUnique({ where: { id: matchId } });
       if (!match || match.status !== 'SCHEDULED' || match.winnerId) throw new Error('MATCH_LOCKED');
       if (teamId) {
+        const otherSideId = slot === 'team1Id' ? match.team2Id : match.team1Id;
+        if (otherSideId && otherSideId === teamId) throw new Error('SAME_TEAM_CONFLICT');
         const team = await tx.tournamentTeam.findFirst({
           where: { id: teamId, categoryId: match.categoryId, player1: { phone: { not: 'DUMMY_PLAZA' } } },
         });
@@ -897,6 +1023,7 @@ export async function updateMatchTeam(matchId: string, slot: 'team1Id' | 'team2I
   } catch (error) {
     console.error(error);
     if (error instanceof Error && error.message === 'MATCH_LOCKED') return { success: false, error: 'El partido ya está bloqueado por su estado o resultado' };
+    if (error instanceof Error && error.message === 'SAME_TEAM_CONFLICT') return { success: false, error: 'Una pareja no puede enfrentarse contra sí misma' };
     return { success: false, error: 'Error al cambiar equipo' };
   }
 }
@@ -956,6 +1083,15 @@ export async function moveTeamToGroup(categoryId: string, placementId: string, t
 
       const fromGroupId = placement.groupId;
 
+      // Proteger partidos ya jugados o en juego en las zonas afectadas
+      const playedMatches = await tx.tournamentMatch.count({
+        where: {
+          groupId: { in: [fromGroupId, targetGroupId] },
+          status: { in: ['IN_PROGRESS', 'COMPLETED'] },
+        },
+      });
+      if (playedMatches > 0) throw new Error('GROUP_HAS_PLAYED_MATCHES');
+
       // Verificar si ya existía algún registro en targetGroupId para este teamId
       const targetPlacements = await tx.tournamentGroupTeam.findMany({
         where: { groupId: targetGroupId, teamId: placement.teamId }
@@ -969,11 +1105,15 @@ export async function moveTeamToGroup(categoryId: string, placementId: string, t
         });
       }
 
-      // Regenerar partidos para los dos grupos afectados
+      // Regenerar partidos para los dos grupos afectados preservando horarios/canchas
       for (const gId of [fromGroupId, targetGroupId]) {
         const groupPlacements = await tx.tournamentGroupTeam.findMany({
           where: { groupId: gId },
           include: { team: true }
+        });
+        const existingMatches = await tx.tournamentMatch.findMany({
+          where: { groupId: gId },
+          orderBy: { matchOrder: 'asc' },
         });
 
         // Eliminar partidos antiguos del grupo
@@ -1000,6 +1140,7 @@ export async function moveTeamToGroup(categoryId: string, placementId: string, t
 
         let matchIndex = 0;
         for (const m of matches) {
+          const prevMatch = existingMatches[matchIndex];
           await tx.tournamentMatch.create({
             data: {
               categoryId,
@@ -1009,6 +1150,8 @@ export async function moveTeamToGroup(categoryId: string, placementId: string, t
               team1Id: m.t1.id,
               team2Id: m.t2.id,
               roundName: `Zona - Fecha ${m.round}`,
+              startTime: prevMatch?.startTime || null,
+              courtId: prevMatch?.courtId || null,
               status: 'SCHEDULED'
             }
           });
@@ -1021,6 +1164,9 @@ export async function moveTeamToGroup(categoryId: string, placementId: string, t
     return { success: true };
   } catch (error) {
     console.error('moveTeamToGroup error:', error);
+    if (error instanceof Error && error.message === 'GROUP_HAS_PLAYED_MATCHES') {
+      return { success: false, error: 'No se pueden mover parejas entre zonas que ya tienen partidos en juego o finalizados.' };
+    }
     return { success: false, error: 'Error al mover la pareja de zona.' };
   }
 }
@@ -1037,10 +1183,10 @@ export async function updateMatchTimeAndCourt(matchId: string, startTime: string
 
       let parsedDate: Date | null = null;
       if (startTime && startTime.trim() !== '') {
-        parsedDate = new Date(startTime);
-        if (Number.isNaN(parsedDate.getTime())) throw new Error('INVALID_DATE');
+        parsedDate = parseArgentinaDateTime(startTime);
+        if (Number.isNaN(parsedDate.getTime())) throw new Error('INVALID_START_TIME');
         if (courtId) {
-          await assertCourtAvailable(tx, courtId, parsedDate, matchId);
+          await assertCourtAvailable(tx, courtId, parsedDate, matchId, 45);
         }
       }
 
@@ -1057,6 +1203,8 @@ export async function updateMatchTimeAndCourt(matchId: string, startTime: string
     return { success: true };
   } catch (error) {
     console.error('updateMatchTimeAndCourt error:', error);
+    const message = courtError(error);
+    if (message) return { success: false, error: message };
     return { success: false, error: 'Error al actualizar el horario del partido.' };
   }
 }
@@ -1068,6 +1216,11 @@ export async function reorderTeamsInGroup(categoryId: string, groupId: string, o
   try {
     await requireAdmin();
     await prisma.$transaction(async (tx) => {
+      const playedMatches = await tx.tournamentMatch.count({
+        where: { groupId, status: { in: ['IN_PROGRESS', 'COMPLETED'] } },
+      });
+      if (playedMatches > 0) throw new Error('GROUP_HAS_PLAYED_MATCHES');
+
       // 1. Obtener los placements actuales
       const currentPlacements = await tx.tournamentGroupTeam.findMany({
         where: { groupId },
@@ -1148,6 +1301,9 @@ export async function reorderTeamsInGroup(categoryId: string, groupId: string, o
     return { success: true };
   } catch (error) {
     console.error('reorderTeamsInGroup error:', error);
+    if (error instanceof Error && error.message === 'GROUP_HAS_PLAYED_MATCHES') {
+      return { success: false, error: 'No se puede reordenar una zona que ya tiene partidos en juego o finalizados.' };
+    }
     return { success: false, error: 'Error al reordenar las parejas en la zona.' };
   }
 }
@@ -1342,6 +1498,16 @@ export async function addTeamToSpecificGroup(categoryId: string, groupId: string
         return;
       }
 
+      // Proteger zonas con partidos ya jugados o en curso
+      const allAffectedGroupIds = Array.from(new Set([...previousGroupIds, groupId]));
+      const playedMatches = await tx.tournamentMatch.count({
+        where: {
+          groupId: { in: allAffectedGroupIds },
+          status: { in: ['IN_PROGRESS', 'COMPLETED'] },
+        },
+      });
+      if (playedMatches > 0) throw new Error('GROUP_HAS_PLAYED_MATCHES');
+
       // Eliminar el equipo de todos los grupos viejos
       if (previousGroupIds.length > 0) {
         await tx.tournamentGroupTeam.deleteMany({
@@ -1366,7 +1532,6 @@ export async function addTeamToSpecificGroup(categoryId: string, groupId: string
       }
 
       // Reconstruir partidos para todos los grupos afectados (anteriores + nuevo)
-      const allAffectedGroupIds = Array.from(new Set([...previousGroupIds, groupId]));
       for (const gId of allAffectedGroupIds) {
         const placements = await tx.tournamentGroupTeam.findMany({
           where: { groupId: gId },
@@ -1418,6 +1583,9 @@ export async function addTeamToSpecificGroup(categoryId: string, groupId: string
     return { success: true };
   } catch (error) {
     console.error('addTeamToSpecificGroup error:', error);
+    if (error instanceof Error && error.message === 'GROUP_HAS_PLAYED_MATCHES') {
+      return { success: false, error: 'No se puede modificar una zona que ya tiene partidos en juego o finalizados.' };
+    }
     return { success: false, error: 'Error al asignar la pareja a la zona' };
   }
 }
@@ -1478,7 +1646,7 @@ export async function createDirectTeamInGroup(params: {
     // Validar categorías de la pareja según reglas de torneo
     const validation = validatePairCategory(
       category.categoryType || 'CATEGORIA_UNICA',
-      category.baseCategory,
+      category.baseCategory || category.name,
       category.targetSum,
       p1Cat,
       p2Cat
@@ -1559,38 +1727,47 @@ export async function createDirectTeamInGroup(params: {
 
     if (dummySlot) {
       const oldDummyTeamId = dummySlot.teamId;
-      const createdTeam = await prisma.tournamentTeam.create({
-        data: {
-          categoryId,
-          name: computedTeamName,
-          player1Id: u1.id,
-          player2Id: u2.id,
-          phone1: p1Phone,
-          phone2: p2Phone,
-          isPaid: true,
-          preferredGroupId: groupId,
-        }
-      });
-      newTeamId = createdTeam.id;
+      newTeamId = await prisma.$transaction(async (tx) => {
+        const createdTeam = await tx.tournamentTeam.create({
+          data: {
+            categoryId,
+            name: computedTeamName,
+            player1Id: u1.id,
+            player2Id: u2.id,
+            phone1: p1Phone,
+            phone2: p2Phone,
+            isPaid: true,
+            preferredGroupId: groupId,
+          }
+        });
 
-      await prisma.tournamentGroupTeam.update({
-        where: { id: dummySlot.id },
-        data: { teamId: newTeamId }
-      });
+        await tx.tournamentGroupTeam.update({
+          where: { id: dummySlot.id },
+          data: { teamId: createdTeam.id }
+        });
 
-      // Actualizar los partidos ya programados para este dummy
-      await prisma.tournamentMatch.updateMany({
-        where: { groupId, team1Id: oldDummyTeamId },
-        data: { team1Id: newTeamId }
-      });
-      await prisma.tournamentMatch.updateMany({
-        where: { groupId, team2Id: oldDummyTeamId },
-        data: { team2Id: newTeamId }
-      });
+        // Actualizar los partidos ya programados para este dummy
+        await tx.tournamentMatch.updateMany({
+          where: { groupId, team1Id: oldDummyTeamId },
+          data: { team1Id: createdTeam.id }
+        });
+        await tx.tournamentMatch.updateMany({
+          where: { groupId, team2Id: oldDummyTeamId },
+          data: { team2Id: createdTeam.id }
+        });
 
-      // Eliminar el dummy anterior
-      await prisma.tournamentTeam.delete({ where: { id: oldDummyTeamId } }).catch(() => {});
+        // Eliminar el dummy anterior
+        await tx.tournamentTeam.delete({ where: { id: oldDummyTeamId } }).catch(() => {});
+        return createdTeam.id;
+      });
     } else {
+      const playedMatches = await prisma.tournamentMatch.count({
+        where: { groupId, status: { in: ['IN_PROGRESS', 'COMPLETED'] } },
+      });
+      if (playedMatches > 0) {
+        return { success: false, error: 'No se pueden agregar nuevas parejas a una zona que ya tiene partidos en juego o finalizados.' };
+      }
+
       const created = await prisma.tournamentTeam.create({
         data: {
           categoryId,
@@ -1606,7 +1783,11 @@ export async function createDirectTeamInGroup(params: {
       newTeamId = created.id;
 
       // Asignar al grupo y recalcular
-      await addTeamToSpecificGroup(categoryId, groupId, newTeamId);
+      const assignRes = await addTeamToSpecificGroup(categoryId, groupId, newTeamId);
+      if (!assignRes.success) {
+        await prisma.tournamentTeam.delete({ where: { id: newTeamId } }).catch(() => {});
+        return { success: false, error: assignRes.error || 'Error al asignar la pareja a la zona' };
+      }
     }
 
     revalidateTournamentPaths();
@@ -1627,6 +1808,9 @@ export async function saveGroupQualifiers(groupId: string, rankedTeamIds: string
     if (!groupId || !Array.isArray(rankedTeamIds) || rankedTeamIds.length < 2) {
       return { success: false, error: 'Debés seleccionar al menos el 1° y 2° clasificado.' };
     }
+    if (new Set(rankedTeamIds).size !== rankedTeamIds.length) {
+      return { success: false, error: 'No podés seleccionar la misma pareja en dos posiciones.' };
+    }
 
     const placements = await prisma.tournamentGroupTeam.findMany({
       where: { groupId }
@@ -1636,23 +1820,25 @@ export async function saveGroupQualifiers(groupId: string, rankedTeamIds: string
       return { success: false, error: 'Zona no encontrada.' };
     }
 
-    // Actualizar el ranking manual de cada equipo elegido (1°, 2°, ...)
-    for (let i = 0; i < rankedTeamIds.length; i++) {
-      const teamId = rankedTeamIds[i];
-      await prisma.tournamentGroupTeam.updateMany({
-        where: { groupId, teamId },
-        data: { rank: i + 1 }
-      });
-    }
+    await prisma.$transaction(async (tx) => {
+      // Actualizar el ranking manual de cada equipo elegido (1°, 2°, ...)
+      for (let i = 0; i < rankedTeamIds.length; i++) {
+        const teamId = rankedTeamIds[i];
+        await tx.tournamentGroupTeam.updateMany({
+          where: { groupId, teamId },
+          data: { rank: i + 1 }
+        });
+      }
 
-    // A los equipos no elegidos en los primeros puestos, asignarles las posiciones siguientes
-    const unranked = placements.filter(p => !rankedTeamIds.includes(p.teamId));
-    for (let j = 0; j < unranked.length; j++) {
-      await prisma.tournamentGroupTeam.updateMany({
-        where: { groupId, teamId: unranked[j].teamId },
-        data: { rank: rankedTeamIds.length + j + 1 }
-      });
-    }
+      // A los equipos no elegidos en los primeros puestos, asignarles las posiciones siguientes
+      const unranked = placements.filter(p => !rankedTeamIds.includes(p.teamId));
+      for (let j = 0; j < unranked.length; j++) {
+        await tx.tournamentGroupTeam.updateMany({
+          where: { groupId, teamId: unranked[j].teamId },
+          data: { rank: rankedTeamIds.length + j + 1 }
+        });
+      }
+    });
 
     revalidateTournamentPaths();
     return { success: true, message: 'Clasificados de la zona guardados con éxito.' };

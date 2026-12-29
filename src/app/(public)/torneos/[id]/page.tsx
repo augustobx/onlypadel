@@ -5,6 +5,7 @@ import TournamentBracket from "@/components/TournamentBracket";
 import AutoRefresh from "@/components/AutoRefresh";
 import TournamentChampionHero from "@/components/TournamentChampionHero";
 import { getTournamentChampions } from "@/lib/tournaments/champions";
+import { compareStandings } from "@/lib/tournaments/rules";
 
 export default async function PublicTournamentDetail(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -35,17 +36,20 @@ export default async function PublicTournamentDetail(props: { params: Promise<{ 
     'COMPLETED': 'bg-blue-500',
   };
 
+  const isRealMatch = (m: { team1?: { player1?: { phone?: string | null } | null } | null; team2?: { player1?: { phone?: string | null } | null } | null }) =>
+    m.team1?.player1?.phone !== 'DUMMY_PLAZA' && m.team2?.player1?.phone !== 'DUMMY_PLAZA';
+
   // Partidos en vivo (IN_PROGRESS)
   const liveMatches = (tournament.categories || []).flatMap(cat => 
     (cat.matches || [])
-      .filter(m => m.status === 'IN_PROGRESS')
+      .filter(m => m.status === 'IN_PROGRESS' && isRealMatch(m))
       .map(m => ({ ...m, categoryName: cat.name, isZonesPublished: cat.isZonesPublished }))
   );
 
-  // Próximos partidos programados (SCHEDULED con horario)
+  // Próximos partidos programados (SCHEDULED con horario, solo zonas publicadas o llaves reales)
   const upcomingMatches = (tournament.categories || []).flatMap(cat => 
     (cat.matches || [])
-      .filter(m => m.status === 'SCHEDULED' && m.startTime)
+      .filter(m => m.status === 'SCHEDULED' && m.startTime && m.team1Id && m.team2Id && isRealMatch(m) && (!m.groupId || cat.isZonesPublished))
       .map(m => ({ ...m, categoryName: cat.name, isZonesPublished: cat.isZonesPublished }))
   ).sort((a, b) => new Date(a.startTime!).getTime() - new Date(b.startTime!).getTime());
 
@@ -164,8 +168,8 @@ export default async function PublicTournamentDetail(props: { params: Promise<{ 
 
                     <div className="flex items-center justify-between font-black text-sm text-slate-100">
                       <div className="truncate max-w-[40%]">{m.team1?.name || '?'}</div>
-                      <div className="px-3 py-1 bg-red-500/20 border border-red-500/30 rounded-xl font-mono text-base text-red-400 font-black">
-                        {m.scoreTeam1 || 0} - {m.scoreTeam2 || 0}
+                      <div className="px-3 py-1 bg-red-500/20 border border-red-500/30 rounded-xl font-mono text-sm text-red-300 font-black">
+                        {m.scoreTeam1 ? m.scoreTeam1 : 'EN JUEGO'}
                       </div>
                       <div className="truncate max-w-[40%] text-right">{m.team2?.name || '?'}</div>
                     </div>
@@ -262,7 +266,10 @@ export default async function PublicTournamentDetail(props: { params: Promise<{ 
                               </tr>
                             </thead>
                             <tbody>
-                              {g.teams.map((gt) => (
+                              {[...g.teams]
+                                .filter((gt) => gt.team?.player1?.phone !== 'DUMMY_PLAZA')
+                                .sort(compareStandings)
+                                .map((gt) => (
                                 <tr key={gt.id} className="border-b border-slate-800/50">
                                   <td className="py-3 font-medium">{gt.team?.name}</td>
                                   <td className="py-3 text-center font-bold text-emerald-400">{gt.points}</td>
@@ -302,8 +309,8 @@ export default async function PublicTournamentDetail(props: { params: Promise<{ 
                                   <span className={`flex-1 truncate text-right ${m.winnerId === m.team2Id && m.winnerId ? 'font-bold text-emerald-400' : 'text-slate-300'}`}>
                                     {m.team2?.name || '?'}
                                   </span>
-                                  {m.status === 'COMPLETED' && (
-                                    <span className="ml-2 font-mono text-emerald-400 font-bold shrink-0">{m.scoreTeam1}-{m.scoreTeam2}</span>
+                                  {m.status === 'COMPLETED' && m.scoreTeam1 && (
+                                    <span className="ml-2 font-mono text-emerald-400 font-bold shrink-0">{m.scoreTeam1}</span>
                                   )}
                                 </div>
                               ))}

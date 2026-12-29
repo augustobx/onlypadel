@@ -105,7 +105,14 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
   };
 
   const selectedCatObj = categories.find(c => c.id === formData.categoryId);
-  const hasZones = selectedCatObj?.groups && selectedCatObj.groups.length > 0;
+  const hasZones = Boolean(selectedCatObj?.groups && selectedCatObj.groups.length > 0);
+  const availableZoneSlots = hasZones
+    ? (selectedCatObj?.groups || []).reduce(
+        (acc, g) => acc + (g.teams || []).filter((gt) => gt.team?.player1?.phone === 'DUMMY_PLAZA').length,
+        0
+      )
+    : 0;
+  const zonesAreFull = hasZones && availableZoneSlots === 0;
 
   // Validación de categoría de la pareja en tiempo real
   const p1Category = session?.category || '8va';
@@ -127,6 +134,11 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
 
     if (categoryValidation && !categoryValidation.valid) {
       setError(categoryValidation.error || 'Nivel de categoría no permitido');
+      return;
+    }
+
+    if (zonesAreFull) {
+      setError('Todas las plazas disponibles en las zonas de esta categoría ya fueron ocupadas.');
       return;
     }
 
@@ -175,7 +187,7 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
 
   // Encontrar la plaza seleccionada para el resumen
   let selectedPlazaSummary = null;
-  if (hasZones && selectedTeamId) {
+  if (hasZones && selectedCatObj && selectedTeamId) {
     for (const g of selectedCatObj.groups!) {
       const plaza = g.teams.find((t: any) => t.team.id === selectedTeamId);
       if (plaza) {
@@ -266,6 +278,11 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
       {hasZones && selectedCatObj && (
         <div className="space-y-4">
           <Label className="text-slate-300 text-lg font-black">Elegí tu Zona y Plaza de Juego</Label>
+          {zonesAreFull && (
+            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm font-bold">
+              ⚠️ Todas las plazas de esta categoría ya están completas. Elegí otra categoría o consultá con el club.
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-5">
             {[...(selectedCatObj.groups || [])].sort((gA, gB) => {
               const mA = (selectedCatObj.matches || []).filter(m => m.groupId === gA.id && m.startTime).sort((a, b) => new Date(a.startTime!).getTime() - new Date(b.startTime!).getTime());
@@ -617,11 +634,13 @@ export default function TournamentRegistrationForm({ tournamentId, categories, r
 
       <Button 
         type="submit" 
-        disabled={loading || Boolean(categoryValidation && !categoryValidation.valid)} 
+        disabled={loading || zonesAreFull || Boolean(categoryValidation && !categoryValidation.valid)} 
         className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black py-6 rounded-xl text-lg shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98]"
       >
         {loading 
           ? 'Procesando inscripción...' 
+          : zonesAreFull
+            ? 'Categoría completa (sin cupos)'
           : categoryValidation && !categoryValidation.valid 
             ? 'Nivel de categoría no permitido' 
             : requireDeposit 

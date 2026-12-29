@@ -3,9 +3,10 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getTournamentDetails, getPublicTournaments } from '@/actions/public-tournaments';
 import { getSettings } from '@/actions/settings';
-import { Trophy, Wifi, Clock, Sparkles, Medal, Award } from 'lucide-react';
+import { Trophy, Wifi, Clock, Sparkles, Medal } from 'lucide-react';
 import type { TournamentMatchView, TournamentView } from '@/lib/tournaments/types';
 import { getTournamentChampions } from '@/lib/tournaments/champions';
+import { compareStandings, formatSetColumns } from '@/lib/tournaments/rules';
 
 export default function TvModePage() {
   const [tournament, setTournament] = useState<TournamentView | null>(null);
@@ -64,22 +65,31 @@ export default function TvModePage() {
 
     const champions = getTournamentChampions(tournament);
 
+    const isRealMatch = (m: TournamentMatchView) =>
+      m.team1?.player1?.phone !== 'DUMMY_PLAZA' && m.team2?.player1?.phone !== 'DUMMY_PLAZA';
+
     const allMatches: TournamentMatchView[] = tournament.categories?.flatMap((c) =>
       c.matches?.map((m) => ({ ...m, categoryName: c.name })) || []
     ) || [];
 
-    const live = allMatches.filter((m) => m.status === 'IN_PROGRESS');
-    const completed = allMatches.filter((m) => m.status === 'COMPLETED' && m.scoreTeam1 !== 'BYE');
-    const scheduled = allMatches.filter((m) => m.status === 'SCHEDULED' && m.team1Id && m.team2Id);
+    const hasBracket = allMatches.some((m) => !m.groupId && m.status !== 'CANCELLED');
+    const hasPublishedGroups = (tournament.categories || []).some(
+      (c) => c.isZonesPublished && (c.groups?.length || 0) > 0
+    );
+
+    const live = allMatches.filter((m) => m.status === 'IN_PROGRESS' && isRealMatch(m));
+    const completed = allMatches.filter((m) => m.status === 'COMPLETED' && m.scoreTeam1 !== 'BYE' && isRealMatch(m));
+    const scheduled = allMatches.filter((m) => m.status === 'SCHEDULED' && m.team1Id && m.team2Id && isRealMatch(m));
 
     // Si hay campeones de alguna categoría finalizada, el slide de celebración tiene máxima prioridad
     if (champions.length > 0) slides.push('champions');
     if (live.length > 0) slides.push('live');
-    slides.push('bracket');
+    if (hasBracket) slides.push('bracket');
+    if (hasPublishedGroups) slides.push('zones');
     if (scheduled.length > 0) slides.push('upcoming');
     if (completed.length > 0) slides.push('results');
 
-    return slides.length > 0 ? slides : ['bracket'];
+    return slides.length > 0 ? slides : [hasPublishedGroups ? 'zones' : 'bracket'];
   }, [tournament]);
 
   // Auto-rotate slides
@@ -127,10 +137,13 @@ export default function TvModePage() {
     c.matches?.map((m) => ({ ...m, categoryName: c.name })) || []
   ) || [];
 
+  const isRealMatch = (m: TournamentMatchView) =>
+    m.team1?.player1?.phone !== 'DUMMY_PLAZA' && m.team2?.player1?.phone !== 'DUMMY_PLAZA';
+
   const champions = getTournamentChampions(tournament);
-  const liveMatches = allMatches.filter((m) => m.status === 'IN_PROGRESS');
-  const completedMatches = allMatches.filter((m) => m.status === 'COMPLETED' && m.scoreTeam1 !== 'BYE' && m.scoreTeam2 !== 'BYE');
-  const scheduledMatches = allMatches.filter((m) => m.status === 'SCHEDULED' && m.team1Id && m.team2Id);
+  const liveMatches = allMatches.filter((m) => m.status === 'IN_PROGRESS' && isRealMatch(m));
+  const completedMatches = allMatches.filter((m) => m.status === 'COMPLETED' && m.scoreTeam1 !== 'BYE' && m.scoreTeam2 !== 'BYE' && isRealMatch(m));
+  const scheduledMatches = allMatches.filter((m) => m.status === 'SCHEDULED' && m.team1Id && m.team2Id && isRealMatch(m));
 
   const slides = getSlides();
   const currentSlide = slides[slideIndex % slides.length] || 'bracket';
@@ -263,7 +276,7 @@ export default function TvModePage() {
                       <div className="bg-slate-950/90 border border-amber-500/40 rounded-2xl px-6 py-3 flex items-center gap-4 shadow-inner">
                         <span className="text-xs uppercase font-bold text-slate-400">Resultado Final</span>
                         <span className="font-mono text-2xl font-black text-amber-400 tracking-wider">
-                          {champ.scoreChampion} {champ.scoreRunnerUp && champ.scoreRunnerUp !== '-' ? `- ${champ.scoreRunnerUp}` : ''}
+                          {champ.scoreChampion}
                         </span>
                       </div>
                     )}
@@ -299,21 +312,26 @@ export default function TvModePage() {
               Partidos en Curso
             </h2>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 flex-1 content-center">
-              {liveMatches.map((m) => (
+              {liveMatches.map((m) => {
+                const cols = formatSetColumns(m.scoreTeam1, m.scoreTeam2);
+                return (
                 <div key={m.id} className="bg-gradient-to-br from-slate-800 to-slate-900 border-l-4 border-red-500 rounded-3xl p-8 shadow-2xl shadow-red-500/5">
-                  <p className="text-slate-400 font-bold text-lg mb-6 uppercase tracking-wider">{m.categoryName} — {m.roundName || `Ronda ${m.round}`}</p>
+                  <p className="text-slate-400 font-bold text-lg mb-6 uppercase tracking-wider">
+                    {m.categoryName} — {m.roundName || `Ronda ${m.round}`} {m.court?.name ? `· ${m.court.name}` : ''}
+                  </p>
                   <div className="space-y-4">
                     <div className="flex justify-between items-center bg-slate-700/30 rounded-2xl px-6 py-5">
-                      <span className="text-3xl font-black">{m.team1?.name || 'TBD'}</span>
-                      <span className="text-4xl font-black text-yellow-400 tabular-nums">{m.scoreTeam1 || '0'}</span>
+                      <span className="text-3xl font-black truncate pr-4">{m.team1?.name || 'TBD'}</span>
+                      <span className="text-4xl font-black text-yellow-400 tabular-nums shrink-0">{cols.team1 === '-' ? '0' : cols.team1}</span>
                     </div>
                     <div className="flex justify-between items-center bg-slate-700/30 rounded-2xl px-6 py-5">
-                      <span className="text-3xl font-black">{m.team2?.name || 'TBD'}</span>
-                      <span className="text-4xl font-black text-yellow-400 tabular-nums">{m.scoreTeam2 || '0'}</span>
+                      <span className="text-3xl font-black truncate pr-4">{m.team2?.name || 'TBD'}</span>
+                      <span className="text-4xl font-black text-yellow-400 tabular-nums shrink-0">{cols.team2 === '-' ? '0' : cols.team2}</span>
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -348,6 +366,7 @@ export default function TvModePage() {
 
                                 const isLive = m.status === 'IN_PROGRESS';
                                 const isDone = m.status === 'COMPLETED';
+                                const cols = formatSetColumns(m.scoreTeam1, m.scoreTeam2);
 
                                 return (
                                   <div key={m.id} className={`rounded-xl overflow-hidden border ${isLive ? 'border-red-500/60 shadow-lg shadow-red-500/10' : isDone ? 'border-emerald-500/30' : 'border-slate-700/50'}`}>
@@ -356,13 +375,13 @@ export default function TvModePage() {
                                       <span className={`text-base font-semibold truncate ${m.winnerId === m.team1Id && m.winnerId ? 'text-emerald-400' : m.team1Id ? 'text-white' : 'text-slate-600'}`}>
                                         {m.team1?.name || 'TBD'}
                                       </span>
-                                      <span className="font-mono font-bold text-lg tabular-nums ml-3">{m.scoreTeam1 ?? '-'}</span>
+                                      <span className="font-mono font-bold text-lg tabular-nums ml-3 shrink-0">{cols.team1}</span>
                                     </div>
                                     <div className={`flex justify-between items-center px-4 py-3 ${m.winnerId === m.team2Id && m.winnerId ? 'bg-emerald-500/10' : 'bg-slate-800/60'}`}>
                                       <span className={`text-base font-semibold truncate ${m.winnerId === m.team2Id && m.winnerId ? 'text-emerald-400' : m.team2Id ? 'text-white' : 'text-slate-600'}`}>
                                         {m.team2?.name || 'TBD'}
                                       </span>
-                                      <span className="font-mono font-bold text-lg tabular-nums ml-3">{m.scoreTeam2 ?? '-'}</span>
+                                      <span className="font-mono font-bold text-lg tabular-nums ml-3 shrink-0">{cols.team2}</span>
                                     </div>
                                   </div>
                                 );
@@ -375,6 +394,43 @@ export default function TvModePage() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* ZONES / POSICIONES DE GRUPOS */}
+        {currentSlide === 'zones' && (
+          <div className="h-full flex flex-col" key="zones">
+            <h2 className="text-3xl font-black text-amber-400 mb-6 uppercase tracking-widest text-center">Tabla de Zonas</h2>
+            <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 content-start">
+              {(tournament.categories || [])
+                .filter((cat) => cat.isZonesPublished && (cat.groups?.length || 0) > 0)
+                .flatMap((cat) =>
+                  (cat.groups || []).map((grp) => {
+                    const sorted = [...(grp.teams || [])]
+                      .filter((t) => t.team?.player1?.phone !== 'DUMMY_PLAZA')
+                      .sort(compareStandings);
+                    return (
+                      <div key={grp.id} className="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-5">
+                        <div className="flex items-center justify-between mb-3 border-b border-slate-700/50 pb-2">
+                          <h3 className="text-xl font-black text-yellow-400">{grp.name}</h3>
+                          <span className="text-xs font-bold text-slate-400 uppercase">{cat.name}</span>
+                        </div>
+                        <div className="space-y-2">
+                          {sorted.map((row, idx) => (
+                            <div key={row.id} className={`flex items-center justify-between px-3 py-2 rounded-xl ${idx < 2 ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-slate-900/40'}`}>
+                              <span className="font-bold text-base truncate pr-3">
+                                <span className="text-slate-400 mr-2 font-mono">{idx + 1}.</span>
+                                {row.team?.name}
+                              </span>
+                              <span className="font-mono font-black text-emerald-400 shrink-0">{row.points} pts</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
             </div>
           </div>
         )}
@@ -401,30 +457,33 @@ export default function TvModePage() {
           <div className="h-full flex flex-col" key="results">
             <h2 className="text-3xl font-black text-emerald-400 mb-8 uppercase tracking-widest text-center">Últimos Resultados</h2>
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 content-center max-w-5xl mx-auto w-full">
-              {completedMatches.slice(-8).map((m) => (
+              {completedMatches.slice(-8).map((m) => {
+                const cols = formatSetColumns(m.scoreTeam1, m.scoreTeam2);
+                return (
                 <div key={m.id} className="bg-slate-800/50 rounded-2xl p-5 flex items-center justify-between border border-slate-700/30">
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3">
-                      <span className={`text-lg font-bold ${m.winnerId === m.team1Id ? 'text-emerald-400' : 'text-slate-500'}`}>
+                      <span className={`text-lg font-bold truncate ${m.winnerId === m.team1Id ? 'text-emerald-400' : 'text-slate-500'}`}>
                         {m.winnerId === m.team1Id ? '🏆' : ''} {m.team1?.name}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 mt-1">
-                      <span className={`text-lg font-bold ${m.winnerId === m.team2Id ? 'text-emerald-400' : 'text-slate-500'}`}>
+                      <span className={`text-lg font-bold truncate ${m.winnerId === m.team2Id ? 'text-emerald-400' : 'text-slate-500'}`}>
                         {m.winnerId === m.team2Id ? '🏆' : ''} {m.team2?.name}
                       </span>
                     </div>
                   </div>
                   <div className="text-right shrink-0 ml-4">
-                    <p className="text-yellow-400 font-mono font-bold text-lg">{m.scoreTeam1}</p>
-                    <p className="text-yellow-400 font-mono font-bold text-lg">{m.scoreTeam2}</p>
+                    <p className="text-yellow-400 font-mono font-bold text-lg tracking-wider">{cols.team1}</p>
+                    <p className="text-yellow-400 font-mono font-bold text-lg tracking-wider">{cols.team2}</p>
                   </div>
                   <div className="ml-4 shrink-0">
                     <span className="text-xs text-slate-600 uppercase">{m.categoryName}</span>
                     <p className="text-xs text-slate-700">{m.roundName}</p>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

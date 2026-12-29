@@ -1,5 +1,30 @@
 export type ParsedScore = { sets: number; games: number; setDetails: [number, number][] };
 
+type ScoreToken = {
+  a: number;
+  b: number;
+  tb1?: string;
+  tb2?: string;
+  tbSingle?: string;
+};
+
+function extractScoreTokens(score: string): ScoreToken[] {
+  if (!score || score === '-' || score === 'BYE') return [];
+  const tokens: ScoreToken[] = [];
+  const regex = /(\d+)\s*(?:[-–\/]|a|A)\s*(\d+)(?:\s*\(\s*(?:(\d+)\s*[-–]\s*(\d+)|(\d+))\s*\))?/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(score)) !== null) {
+    tokens.push({
+      a: Number(match[1]),
+      b: Number(match[2]),
+      tb1: match[3],
+      tb2: match[4],
+      tbSingle: match[5],
+    });
+  }
+  return tokens;
+}
+
 export function parseScore(score: string): ParsedScore {
   if (!score || score === '-' || score === 'BYE') return { sets: 0, games: 0, setDetails: [] };
   const setDetails: [number, number][] = [];
@@ -21,34 +46,40 @@ export function parseScore(score: string): ParsedScore {
 
 export function mirrorScore(score: string): string {
   if (!score || score === '-' || score === 'BYE') return '';
-  const parts = score.split(/\s*[\/,;]\s*/).filter(Boolean);
-  const mirroredParts: string[] = [];
+  const tokens = extractScoreTokens(score);
+  if (tokens.length === 0) return '';
 
-  for (const part of parts) {
-    const match = part.match(/(\d+)\s*(?:[-–\/]|a|A)\s*(\d+)(?:\s*\(\s*(?:(\d+)\s*[-–]\s*(\d+)|(\d+))\s*\))?/);
-    if (!match) continue;
-    const a = match[1];
-    const b = match[2];
-    const tb1 = match[3];
-    const tb2 = match[4];
-    const tbSingle = match[5];
+  return tokens
+    .map(({ a, b, tb1, tb2, tbSingle }) => {
+      if (tb1 !== undefined && tb2 !== undefined) {
+        return `${b}-${a} (${tb2}-${tb1})`;
+      }
+      if (tbSingle !== undefined) {
+        return `${b}-${a} (${tbSingle})`;
+      }
+      return `${b}-${a}`;
+    })
+    .join(' / ');
+}
 
-    if (tb1 !== undefined && tb2 !== undefined) {
-      mirroredParts.push(`${b}-${a} (${tb2}-${tb1})`);
-    } else if (tbSingle !== undefined) {
-      mirroredParts.push(`${b}-${a} (${tbSingle})`);
-    } else {
-      mirroredParts.push(`${b}-${a}`);
-    }
+/**
+ * Extrae los games por set de cada pareja para mostrar en cuadros y TV (ej. "6-4 / 7-5" -> { team1: "6  7", team2: "4  5" }).
+ */
+export function formatSetColumns(
+  scoreTeam1: string | null | undefined,
+  scoreTeam2?: string | null
+): { team1: string; team2: string } {
+  if (!scoreTeam1 || scoreTeam1 === '-' || scoreTeam1 === 'BYE') {
+    return { team1: scoreTeam1 || '-', team2: scoreTeam2 || '-' };
   }
-
-  if (mirroredParts.length === 0) {
-    const parsed = parseScore(score);
-    if (parsed.setDetails.length === 0) return '';
-    return parsed.setDetails.map(([a, b]) => `${b}-${a}`).join(' / ');
+  const parsed = parseScore(scoreTeam1);
+  if (parsed.setDetails.length === 0) {
+    return { team1: scoreTeam1, team2: scoreTeam2 || '-' };
   }
-
-  return mirroredParts.join(' / ');
+  return {
+    team1: parsed.setDetails.map(([a]) => String(a)).join('  '),
+    team2: parsed.setDetails.map(([, b]) => String(b)).join('  '),
+  };
 }
 
 export type TiedSetInfo = {
@@ -81,7 +112,7 @@ export function resolveTiedSetScore(
   tbPoints2: number,
   gamesFormat: '7-6' | '8-7' = '7-6'
 ): { scoreTeam1: string; scoreTeam2: string; winnerNum: 1 | 2 } {
-  const parts = score.split(/\s*[\/,;]\s*/).filter(Boolean);
+  const tokens = extractScoreTokens(score);
   const winnerNum = tbPoints1 > tbPoints2 ? 1 : 2;
 
   const winGames = gamesFormat === '8-7' ? 8 : 7;
@@ -90,7 +121,7 @@ export function resolveTiedSetScore(
   const resolvedParts1: string[] = [];
   const resolvedParts2: string[] = [];
 
-  parts.forEach((part, idx) => {
+  tokens.forEach((token, idx) => {
     if (idx === setIndex) {
       if (winnerNum === 1) {
         resolvedParts1.push(`${winGames}-${loseGames} (${tbPoints1}-${tbPoints2})`);
@@ -99,17 +130,15 @@ export function resolveTiedSetScore(
         resolvedParts1.push(`${loseGames}-${winGames} (${tbPoints1}-${tbPoints2})`);
         resolvedParts2.push(`${winGames}-${loseGames} (${tbPoints2}-${tbPoints1})`);
       }
+    } else if (token.tb1 !== undefined && token.tb2 !== undefined) {
+      resolvedParts1.push(`${token.a}-${token.b} (${token.tb1}-${token.tb2})`);
+      resolvedParts2.push(`${token.b}-${token.a} (${token.tb2}-${token.tb1})`);
+    } else if (token.tbSingle !== undefined) {
+      resolvedParts1.push(`${token.a}-${token.b} (${token.tbSingle})`);
+      resolvedParts2.push(`${token.b}-${token.a} (${token.tbSingle})`);
     } else {
-      const match = part.match(/(\d+)\s*(?:[-–\/]|a|A)\s*(\d+)/);
-      if (match) {
-        const a = Number(match[1]);
-        const b = Number(match[2]);
-        resolvedParts1.push(`${a}-${b}`);
-        resolvedParts2.push(`${b}-${a}`);
-      } else {
-        resolvedParts1.push(part);
-        resolvedParts2.push(part);
-      }
+      resolvedParts1.push(`${token.a}-${token.b}`);
+      resolvedParts2.push(`${token.b}-${token.a}`);
     }
   });
 
@@ -141,9 +170,114 @@ export function createFirstRoundSlots<T extends { id: string }>(teams: T[]) {
   return slots;
 }
 
+/**
+ * Orden de posiciones en la primera ronda para que los mejores sembrados
+ * (1° de zona) queden en lados opuestos del cuadro y reciban BYE prioritariamente.
+ */
+function buildSeedSlotOrder(numMatches: number): number[] {
+  if (numMatches <= 1) return [0];
+  let order = [0, numMatches - 1];
+  const used = new Set(order);
+  let step = numMatches / 2;
+  while (order.length < numMatches && step >= 1) {
+    const next: number[] = [];
+    for (let i = 0; i < numMatches; i += Math.max(1, Math.floor(step))) {
+      if (!used.has(i)) {
+        next.push(i);
+        used.add(i);
+      }
+      const mirror = numMatches - 1 - i;
+      if (!used.has(mirror)) {
+        next.push(mirror);
+        used.add(mirror);
+      }
+    }
+    order = [...order, ...next];
+    step /= 2;
+  }
+  for (let i = 0; i < numMatches; i++) {
+    if (!used.has(i)) order.push(i);
+  }
+  return order;
+}
+
+export type SeededTeam = { id: string; groupId?: string };
+
+/**
+ * Genera cruces de primera ronda de llaves a partir de 1°s y 2°s de zona:
+ * - Los 1°s de zona reciben los BYEs primero y quedan separados en mitades opuestas.
+ * - Evita cruces entre parejas de la misma zona en la primera ronda.
+ */
+export function createSeededKnockoutSlots<T extends SeededTeam>(firsts: T[], seconds: T[]): ([T | null, T | null])[] {
+  const totalTeams = firsts.length + seconds.length;
+  if (totalTeams < 2) return [];
+
+  const bracketSize = 2 ** Math.ceil(Math.log2(totalTeams));
+  const numMatches = bracketSize / 2;
+  const numByes = bracketSize - totalTeams;
+
+  const slots: ([T | null, T | null])[] = Array.from({ length: numMatches }, () => [null, null]);
+  const slotOrder = buildSeedSlotOrder(numMatches);
+
+  const orderedSeeds: T[] = [...firsts, ...seconds];
+  const byeTeams = orderedSeeds.slice(0, numByes);
+  const playingFirsts = firsts.slice(Math.min(numByes, firsts.length));
+  const playingSeconds = seconds.slice(Math.max(0, numByes - firsts.length));
+
+  // 1. Asignar BYEs a los mejores sembrados en posiciones distribuidas (top/bottom del cuadro)
+  const byeSlotIndices = new Set<number>();
+  byeTeams.forEach((team, idx) => {
+    const slotIdx = slotOrder[idx];
+    slots[slotIdx] = [team, null];
+    byeSlotIndices.add(slotIdx);
+  });
+
+  // 2. Construir parejas de partidos reales evitando revanchas de la misma zona
+  const openSlotIndices = slotOrder.filter((idx) => !byeSlotIndices.has(idx));
+  const poolFirsts = [...playingFirsts];
+  const poolSeconds = [...playingSeconds];
+  const pairs: [T, T][] = [];
+
+  // Primero emparejar 1°s restantes con 2°s de distinta zona (preferencia inversa)
+  while (poolFirsts.length > 0 && poolSeconds.length > 0) {
+    const t1 = poolFirsts.shift()!;
+    let oppIdx = -1;
+    for (let i = poolSeconds.length - 1; i >= 0; i--) {
+      if (!t1.groupId || poolSeconds[i].groupId !== t1.groupId) {
+        oppIdx = i;
+        break;
+      }
+    }
+    if (oppIdx === -1) oppIdx = 0;
+    const [t2] = poolSeconds.splice(oppIdx, 1);
+    pairs.push([t1, t2]);
+  }
+
+  // Emparejar sobrantes (ej. 2° vs 2° en torneos de 3 zonas) evitando misma zona
+  const leftovers = [...poolFirsts, ...poolSeconds];
+  while (leftovers.length >= 2) {
+    const t1 = leftovers.shift()!;
+    let oppIdx = leftovers.findIndex((c) => !t1.groupId || c.groupId !== t1.groupId);
+    if (oppIdx === -1) oppIdx = 0;
+    const [t2] = leftovers.splice(oppIdx, 1);
+    pairs.push([t1, t2]);
+  }
+
+  // 3. Ubicar las parejas en los slots abiertos
+  pairs.forEach((pair, idx) => {
+    const slotIdx = openSlotIndices[idx];
+    if (slotIdx !== undefined) {
+      slots[slotIdx] = [pair[0], pair[1]];
+    }
+  });
+
+  return slots;
+}
+
 export type RankingStats = {
   rank?: number | null;
   points: number;
+  matchesPlayed?: number;
   matchesWon: number;
   setsWon: number;
   setsLost: number;
@@ -177,6 +311,21 @@ export type GroupTieInfo = {
  */
 export function detectGroupTie(placements: RankingStats[]): GroupTieInfo {
   if (!placements || placements.length < 2) {
+    return { isTied: false, type: 'NONE', message: '' };
+  }
+
+  // Si todavía no se jugó ningún partido en la zona, no hay empate real
+  const hasAnyActivity = placements.some(
+    (p) =>
+      (p.matchesPlayed ?? 0) > 0 ||
+      p.points > 0 ||
+      p.matchesWon > 0 ||
+      p.setsWon > 0 ||
+      p.setsLost > 0 ||
+      p.gamesWon > 0 ||
+      p.gamesLost > 0
+  );
+  if (!hasAnyActivity) {
     return { isTied: false, type: 'NONE', message: '' };
   }
 

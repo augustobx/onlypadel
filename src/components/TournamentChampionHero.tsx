@@ -129,7 +129,6 @@ export default function TournamentChampionHero({
                 <span className="text-xs text-slate-400 font-semibold">Resultado de la Gran Final:</span>
                 <span className="font-mono text-base md:text-lg font-black text-amber-400">
                   {current.scoreChampion}
-                  {current.scoreRunnerUp && current.scoreRunnerUp !== '-' ? ` - ${current.scoreRunnerUp}` : ''}
                 </span>
               </div>
             )}

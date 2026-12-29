@@ -11,9 +11,17 @@ import {
   setMatchInProgress,
   updateMatchScore,
   resetMatchResult,
+  generateKnockoutFromZones,
 } from '@/actions/tournament-engine';
 import { updateTournamentStatus } from '@/actions/tournaments';
-import { compareStandings, mirrorScore, validateScore } from '@/lib/tournaments/rules';
+import {
+  compareStandings,
+  findTiedSet,
+  formatSetColumns,
+  mirrorScore,
+  resolveTiedSetScore,
+  validateScore,
+} from '@/lib/tournaments/rules';
 import type { TournamentMatchView, TournamentView } from '@/lib/tournaments/types';
 
 function teamLabel(team?: {
@@ -55,7 +63,15 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
   const liveOrPending = useMemo(
     () =>
       allMatches
-        .filter((m) => m.status !== 'COMPLETED' && m.team1Id && m.team2Id)
+        .filter(
+          (m) =>
+            m.status !== 'COMPLETED' &&
+            m.status !== 'CANCELLED' &&
+            m.team1Id &&
+            m.team2Id &&
+            m.team1?.player1?.phone !== 'DUMMY_PLAZA' &&
+            m.team2?.player1?.phone !== 'DUMMY_PLAZA'
+        )
         .sort((a, b) => {
           if (a.status === 'IN_PROGRESS' && b.status !== 'IN_PROGRESS') return -1;
           if (b.status === 'IN_PROGRESS' && a.status !== 'IN_PROGRESS') return 1;
@@ -108,14 +124,38 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
   };
 
   const handleSaveScore = async (match: TournamentMatchView) => {
-    const raw = (scoreInputs[match.id] || '').trim();
+    let raw = (scoreInputs[match.id] || '').trim();
     if (!raw) {
       setFeedback({ type: 'err', text: 'Ingresá el resultado desde la perspectiva de Pareja 1 (ej: 6-4 6-3).' });
       return;
     }
     if (!match.team1Id || !match.team2Id) return;
 
-    const s2 = mirrorScore(raw);
+    // Detectar set empatado (ej: 6-6) y resolver tiebreak directamente desde el celular
+    const tiedSet = findTiedSet(raw);
+    let s2 = mirrorScore(raw);
+    if (tiedSet) {
+      const tbInput = window.prompt(
+        `Set empatado ${tiedSet.ownGames}-${tiedSet.rivalGames}. Ingresá el tiebreak para ${teamLabel(match.team1)} vs ${teamLabel(match.team2)} (ej: 7-5 o 5-7):`,
+        '7-5'
+      );
+      if (!tbInput) return;
+      const tbMatch = tbInput.trim().match(/^(\d+)\s*[-–\/]\s*(\d+)$/);
+      if (!tbMatch || Number(tbMatch[1]) === Number(tbMatch[2])) {
+        setFeedback({ type: 'err', text: 'Tiebreak inválido. Ingresá dos números distintos, ej: 7-5.' });
+        return;
+      }
+      const resolved = resolveTiedSetScore(
+        raw,
+        tiedSet.setIndex,
+        Number(tbMatch[1]),
+        Number(tbMatch[2]),
+        tiedSet.ownGames >= 7 ? '8-7' : '7-6'
+      );
+      raw = resolved.scoreTeam1;
+      s2 = resolved.scoreTeam2;
+    }
+
     const validation = validateScore(raw, s2);
     if (!validation.valid || (validation.winner !== 1 && validation.winner !== 2)) {
       setFeedback({ type: 'err', text: 'Marcador inválido o empate sin ganador. Ejemplo: 6-4 6-3' });
@@ -134,6 +174,20 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
     } else {
       setFeedback({ type: 'err', text: res.error || 'No se pudo guardar el resultado.' });
     }
+  };
+
+  const handleGenerateKnockout = async (categoryId: string) => {
+    if (!window.confirm('¿Armar llaves eliminatorias con los clasificados de las zonas?')) return;
+    setBusyId(`ko_${categoryId}`);
+    setFeedback(null);
+    const res = await generateKnockoutFromZones(categoryId);
+    setBusyId(null);
+    setFeedback(
+      res.success
+        ? { type: 'ok', text: res.message || 'Cuadro eliminatorio generado.' }
+        : { type: 'err', text: res.error || 'No se pudo generar el cuadro.' }
+    );
+    router.refresh();
   };
 
   const handleResetMatch = async (matchId: string) => {
@@ -467,8 +521,27 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
       {activeTab === 'llaves' && (
         <div className="space-y-3">
           {knockoutRounds.length === 0 ? (
-            <div className="py-10 text-center rounded-3xl bg-card border border-dashed border-border text-xs font-semibold text-muted-foreground">
-              Todavía no hay cuadro eliminatorio generado.
+            <div className="py-8 px-4 text-center rounded-3xl bg-card border border-dashed border-border space-y-3">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Todavía no hay cuadro eliminatorio generado.
+              </p>
+              {filteredCategories
+                .filter((cat) => (cat.groups?.length || 0) > 0)
+                .map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    disabled={busyId === `ko_${cat.id}`}
+                    onClick={() => handleGenerateKnockout(cat.id)}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-black active:scale-95"
+                    style={{
+                      backgroundColor: 'var(--color-primary)',
+                      color: 'var(--color-primary-foreground)',
+                    }}
+                  >
+                    {busyId === `ko_${cat.id}` ? 'Generando...' : `Armar Llaves de ${cat.name} desde Zonas`}
+                  </button>
+                ))}
             </div>
           ) : (
             <>
@@ -494,7 +567,11 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
 
               {activeRoundObj && (
                 <div className="space-y-2.5">
-                  {activeRoundObj.matches.map((m) => (
+                  {activeRoundObj.matches
+                    .filter((m) => m.scoreTeam1 !== 'BYE' && m.scoreTeam2 !== 'BYE')
+                    .map((m) => {
+                      const cols = formatSetColumns(m.scoreTeam1, m.scoreTeam2);
+                      return (
                     <div key={m.id} className="p-3.5 rounded-2xl bg-card border border-border space-y-2">
                       <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
                         <span>{m.categoryName}</span>
@@ -509,7 +586,7 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
                           }`}
                         >
                           <span className="truncate">{teamLabel(m.team1)}</span>
-                          {m.scoreTeam1 && <span className="font-mono ml-2 shrink-0">{m.scoreTeam1}</span>}
+                          {m.scoreTeam1 && <span className="font-mono ml-2 shrink-0 tracking-wider">{cols.team1}</span>}
                         </div>
                         <div
                           className={`flex items-center justify-between text-xs p-2 rounded-xl ${
@@ -519,11 +596,12 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
                           }`}
                         >
                           <span className="truncate">{teamLabel(m.team2)}</span>
-                          {m.scoreTeam2 && <span className="font-mono ml-2 shrink-0">{m.scoreTeam2}</span>}
+                          {m.scoreTeam2 && <span className="font-mono ml-2 shrink-0 tracking-wider">{cols.team2}</span>}
                         </div>
                       </div>
                     </div>
-                  ))}
+                      );
+                    })}
                 </div>
               )}
             </>
@@ -562,16 +640,19 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
           </div>
 
           {/* Parejas */}
-          {filteredCategories.map((cat) => (
+          {filteredCategories.map((cat) => {
+            const realTeams = (cat.teams || []).filter((t) => t.player1?.phone !== 'DUMMY_PLAZA');
+            const freeSlots = (cat.teams || []).length - realTeams.length;
+            return (
             <div key={cat.id} className="rounded-2xl bg-card border border-border overflow-hidden">
               <div className="px-3.5 py-2.5 bg-muted/50 border-b border-border flex items-center justify-between">
                 <span className="text-xs font-black">{cat.name}</span>
                 <span className="text-[11px] font-bold text-muted-foreground">
-                  {(cat.teams || []).length} parejas
+                  {realTeams.length} confirmadas{freeSlots > 0 ? ` · ${freeSlots} libres` : ''}
                 </span>
               </div>
               <div className="divide-y divide-border/60">
-                {(cat.teams || []).map((t) => (
+                {realTeams.map((t) => (
                   <div key={t.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
                     <span className="font-bold truncate">{teamLabel(t)}</span>
                     <span
@@ -585,12 +666,13 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
                     </span>
                   </div>
                 ))}
-                {(cat.teams || []).length === 0 && (
+                {realTeams.length === 0 && (
                   <p className="p-4 text-center text-xs text-muted-foreground">Sin parejas inscriptas.</p>
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

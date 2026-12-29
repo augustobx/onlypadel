@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { format as formatDate } from 'date-fns';
 import { Edit, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,15 +30,23 @@ type EditableTournament = {
   maxTeams: number | null;
 };
 
+function toDateInputValue(value?: string | Date): string {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return formatDate(d, 'yyyy-MM-dd');
+}
+
 export default function TournamentFormModal({ tournament }: { tournament?: EditableTournament }) {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     name: tournament?.name || '',
-    startDate: tournament?.startDate ? new Date(tournament.startDate).toISOString().split('T')[0] : '',
-    endDate: tournament?.endDate ? new Date(tournament.endDate).toISOString().split('T')[0] : '',
+    startDate: toDateInputValue(tournament?.startDate),
+    endDate: toDateInputValue(tournament?.endDate),
     entryFee: tournament?.entryFee ? Number(tournament.entryFee) : 0,
     isPublished: tournament?.isPublished || false,
     requireDeposit: tournament?.requireDeposit || false,
@@ -71,6 +81,7 @@ export default function TournamentFormModal({ tournament }: { tournament?: Edita
             format: 'KNOCKOUT', maxTeams: ''
           });
         }
+        router.refresh();
       } else {
         if (typeof result.error === 'string') {
           setError(result.error);

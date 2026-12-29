@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { format as formatDate } from 'date-fns';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -636,6 +637,7 @@ export default function TournamentMesaControl({ tournament }: { tournament: Tour
                                   <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1">
                                     <Clock className="w-3 h-3" />
                                     {new Date(m.startTime).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} hs
+                                    {m.court?.name && ` · ${m.court.name}`}
                                   </span>
                                 )}
                               </div>
@@ -690,7 +692,12 @@ export default function TournamentMesaControl({ tournament }: { tournament: Tour
                                         <option value="">Sin cancha</option>
                                         {courts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                       </select>
-                                      <Input id={`time-${m.id}`} type="datetime-local" defaultValue={m.startTime ? new Date(m.startTime).toISOString().slice(0, 16) : ''} className="h-8 text-xs" />
+                                      <Input
+                                        id={`time-${m.id}`}
+                                        type="datetime-local"
+                                        defaultValue={m.startTime ? formatDate(new Date(m.startTime), "yyyy-MM-dd'T'HH:mm") : ''}
+                                        className="h-8 text-xs"
+                                      />
                                     </div>
                                     <div className="flex gap-2">
                                       <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={() => setEditingAssignment(null)}>Cancelar</Button>

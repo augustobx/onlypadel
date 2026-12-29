@@ -35,14 +35,30 @@ export async function getTournamentFull(id: string) {
               include: { player1: true, player2: true }
             },
             matches: {
-              include: { team1: true, team2: true, winner: true, group: true },
+              include: {
+                team1: { include: { player1: true, player2: true } },
+                team2: { include: { player1: true, player2: true } },
+                winner: { include: { player1: true, player2: true } },
+                group: true,
+                court: true,
+              },
               orderBy: [{ round: 'asc' }, { matchOrder: 'asc' }]
             },
             groups: {
               include: {
-                teams: { include: { team: true }, orderBy: [{ points: 'desc' }, { matchesWon: 'desc' }, { setsWon: 'desc' }, { setsLost: 'asc' }, { gamesWon: 'desc' }, { gamesLost: 'asc' }] },
-                matches: { include: { team1: true, team2: true } }
-              }
+                teams: {
+                  include: { team: { include: { player1: true, player2: true } } },
+                  orderBy: [{ points: 'desc' }, { matchesWon: 'desc' }, { setsWon: 'desc' }, { setsLost: 'asc' }, { gamesWon: 'desc' }, { gamesLost: 'asc' }]
+                },
+                matches: {
+                  include: {
+                    team1: { include: { player1: true, player2: true } },
+                    team2: { include: { player1: true, player2: true } },
+                    court: true,
+                  }
+                }
+              },
+              orderBy: { name: 'asc' }
             }
           }
         }
@@ -143,7 +159,17 @@ export async function updateTournamentStatus(id: string, status: string) {
     const tournament = await prisma.tournament.findUnique({
       where: { id },
       include: {
-        categories: { include: { teams: { include: { player1: true } }, matches: true } },
+        categories: {
+          include: {
+            teams: { include: { player1: true } },
+            matches: {
+              include: {
+                team1: { include: { player1: true } },
+                team2: { include: { player1: true } },
+              },
+            },
+          },
+        },
       },
     });
     if (!tournament) return { success: false, error: 'Torneo no encontrado' };
@@ -165,8 +191,15 @@ export async function updateTournamentStatus(id: string, status: string) {
       if (incompleteCategory) return { success: false, error: `La categoría ${incompleteCategory.name} necesita al menos dos parejas` };
     }
     if (status === 'COMPLETED') {
-      const matches = tournament.categories.flatMap((category) => category.matches);
-      if (!matches.length || matches.some((match) => match.status !== 'COMPLETED')) {
+      const realMatches = tournament.categories
+        .flatMap((category) => category.matches)
+        .filter(
+          (match) =>
+            match.status !== 'CANCELLED' &&
+            match.team1?.player1?.phone !== 'DUMMY_PLAZA' &&
+            match.team2?.player1?.phone !== 'DUMMY_PLAZA'
+        );
+      if (!realMatches.length || realMatches.some((match) => match.status !== 'COMPLETED')) {
         return { success: false, error: 'No se puede finalizar mientras haya partidos pendientes' };
       }
     }
@@ -174,10 +207,10 @@ export async function updateTournamentStatus(id: string, status: string) {
       where: { id },
       data: { status: status as ValidStatus }
     });
-    revalidatePath('/admin/torneos');
-    revalidatePath(`/admin/torneos/${id}`);
-    revalidatePath('/torneos');
-    revalidatePath(`/torneos/${id}`);
+    revalidatePath('/admin/torneos', 'layout');
+    revalidatePath('/admin/m/torneos', 'layout');
+    revalidatePath('/torneos', 'layout');
+    revalidatePath('/tv');
     return { success: true };
   } catch (error) {
     console.error('Error actualizando estado:', error);
@@ -219,7 +252,8 @@ export interface TournamentWizardPayload {
   startDate: string;
   endDate: string;
   entryFee: number;
-  categoryType: 'CATEGORIA_UNICA' | 'SUMA';
+  categoryType: 'CATEGORIA_UNICA' | 'SUMA' | 'LIBRE';
+  customCategoryName?: string;
   baseCategory?: string;
   targetSum?: number;
   courtIds: string[];
@@ -227,6 +261,12 @@ export interface TournamentWizardPayload {
   teamsPerZone: number;
   startTime: string; // "YYYY-MM-DDTHH:mm"
   matchDurationMinutes: number;
+}
+
+function parseArgentinaDate(input: string): Date {
+  const trimmed = input.trim();
+  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(trimmed);
+  return new Date(hasTz ? trimmed : `${trimmed}-03:00`);
 }
 
 export async function createTournamentWithWizard(payload: TournamentWizardPayload) {
@@ -240,6 +280,7 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
       endDate,
       entryFee,
       categoryType,
+      customCategoryName,
       baseCategory,
       targetSum,
       courtIds,
@@ -265,7 +306,9 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
 
     // Calcular nombre de categoría
     let categoryName = '';
-    if (categoryType === 'CATEGORIA_UNICA') {
+    if (categoryType === 'LIBRE') {
+      categoryName = customCategoryName?.trim() || 'Categoría Libre';
+    } else if (categoryType === 'CATEGORIA_UNICA') {
       const base = baseCategory || '7ma';
       categoryName = `${base} Categoría`;
     } else {
@@ -273,9 +316,20 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
       categoryName = `Suma ${sum}`;
     }
 
-    const startDateTime = new Date(startTime);
+    const startDateTime = parseArgentinaDate(startTime);
     if (Number.isNaN(startDateTime.getTime())) {
       return { success: false, error: 'Fecha y hora de inicio de partidos inválida' };
+    }
+
+    // Si estamos agregando una categoría a un torneo existente, evitar duplicado de nombre
+    if (tournamentId) {
+      const existingCategory = await prisma.tournamentCategory.findFirst({
+        where: { tournamentId, name: categoryName },
+        select: { id: true },
+      });
+      if (existingCategory) {
+        return { success: false, error: `Ya existe una categoría llamada "${categoryName}" en este torneo.` };
+      }
     }
 
     // 1. Obtener o crear Dummy User para Plazas de Torneo
@@ -298,8 +352,8 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
         const newTournament = await tx.tournament.create({
           data: {
             name: name.trim(),
-            startDate: new Date(`${startDate}T00:00:00`),
-            endDate: new Date(`${endDate}T23:59:59`),
+            startDate: parseArgentinaDate(`${startDate}T00:00:00`),
+            endDate: parseArgentinaDate(`${endDate}T23:59:59`),
             entryFee: Number(entryFee) || 0,
             status: 'REGISTRATION',
             isPublished: true,
@@ -476,10 +530,10 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
       return { tournamentId: finalTournamentId, categoryId: category.id };
     }, { timeout: 35000 });
 
-    revalidatePath('/admin/torneos');
-    revalidatePath(`/admin/torneos/${result.tournamentId}`);
-    revalidatePath('/torneos');
-    revalidatePath(`/torneos/${result.tournamentId}`);
+    revalidatePath('/admin/torneos', 'layout');
+    revalidatePath('/admin/m/torneos', 'layout');
+    revalidatePath('/torneos', 'layout');
+    revalidatePath('/tv');
 
     return { success: true, data: result };
   } catch (error) {

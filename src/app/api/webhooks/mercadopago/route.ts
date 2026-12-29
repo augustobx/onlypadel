@@ -1,5 +1,6 @@
 // src/app/api/webhooks/mercadopago/route.ts
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { Payment, MercadoPagoConfig } from 'mercadopago';
 import { prisma } from '@/lib/prisma';
 import { sendBookingConfirmation, sendAdminNotification } from '@/lib/whatsapp/notifications';
@@ -35,6 +36,9 @@ export async function POST(request: Request) {
               where: { id: teamId },
               data: { isPaid: true, paymentId: String(paymentInfo.id) },
             });
+            revalidatePath('/admin/torneos', 'layout');
+            revalidatePath('/admin/m/torneos', 'layout');
+            revalidatePath('/torneos', 'layout');
             console.log(`Pago de torneo aprobado para la pareja ${teamId}`);
           }
         } else if (reference) {

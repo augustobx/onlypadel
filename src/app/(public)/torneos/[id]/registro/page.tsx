@@ -36,7 +36,7 @@ export default async function TournamentRegistrationPage(props: { params: Promis
         <Lock className="w-16 h-16 text-blue-500 mb-6" />
         <h1 className="text-3xl font-black mb-4">Acceso Restringido</h1>
         <p className="text-slate-400 mb-8 max-w-sm">Para inscribirte en el torneo &ldquo;{tournament.name}&rdquo; necesitás iniciar sesión con tu cuenta de jugador.</p>
-        <Link href="/login-usuario" className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-2xl transition-all shadow-lg shadow-blue-500/30">
+        <Link href={`/login-usuario?next=${encodeURIComponent(`/torneos/${tournament.id}/registro`)}`} className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-2xl transition-all shadow-lg shadow-blue-500/30">
           Iniciar Sesión
         </Link>
         <Link href={`/torneos/${tournament.id}`} className="mt-6 text-slate-500 hover:text-slate-300">← Volver al torneo</Link>

@@ -49,7 +49,8 @@ export default function TournamentWizardModal({
   const [entryFee, setEntryFee] = useState(15000);
 
   // Category Configuration
-  const [categoryType, setCategoryType] = useState<'CATEGORIA_UNICA' | 'SUMA'>('CATEGORIA_UNICA');
+  const [categoryType, setCategoryType] = useState<'CATEGORIA_UNICA' | 'SUMA' | 'LIBRE'>('CATEGORIA_UNICA');
+  const [customCategoryName, setCustomCategoryName] = useState<string>('Categoría Libre');
   const [baseCategory, setBaseCategory] = useState<string>('7ma');
   const [targetSum, setTargetSum] = useState<number>(15);
 
@@ -109,7 +110,7 @@ export default function TournamentWizardModal({
 
     setLoading(true);
 
-    const startTimeCombined = `${matchDate}T${matchTime}:00`;
+    const startTimeCombined = `${matchDate}T${matchTime}:00-03:00`;
 
     const res = await createTournamentWithWizard({
       tournamentId,
@@ -118,6 +119,7 @@ export default function TournamentWizardModal({
       endDate,
       entryFee: Number(entryFee) || 0,
       categoryType,
+      customCategoryName: categoryType === 'LIBRE' ? customCategoryName.trim() : undefined,
       baseCategory,
       targetSum: Number(targetSum),
       courtIds: selectedCourts,
@@ -231,7 +233,12 @@ export default function TournamentWizardModal({
                       type="date"
                       required
                       value={startDate}
-                      onChange={e => setStartDate(e.target.value)}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setStartDate(val);
+                        if (matchDate === startDate) setMatchDate(val);
+                        if (endDate < val) setEndDate(val);
+                      }}
                       className="h-11 bg-slate-950 border-slate-800 text-white rounded-xl"
                     />
                   </div>
@@ -277,7 +284,7 @@ export default function TournamentWizardModal({
               <div className="space-y-5">
                 <div className="space-y-2">
                   <Label className="text-xs font-bold text-slate-300 uppercase tracking-wider">Modalidad del Torneo</Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <button
                       type="button"
                       onClick={() => setCategoryType('CATEGORIA_UNICA')}
@@ -292,7 +299,7 @@ export default function TournamentWizardModal({
                         {categoryType === 'CATEGORIA_UNICA' && <CheckCircle2 className="w-4 h-4 text-emerald-400 ml-auto" />}
                       </div>
                       <div className="text-[11px] sm:text-xs text-slate-400 mt-1.5 leading-relaxed">
-                        Ej: 7ma, 6ta, 5ta. Control estricto: nadie juega para abajo, máximo 1 categoría superior.
+                        Ej: 7ma, 6ta, 5ta. Control estricto de nivel.
                       </div>
                     </button>
 
@@ -310,13 +317,47 @@ export default function TournamentWizardModal({
                         {categoryType === 'SUMA' && <CheckCircle2 className="w-4 h-4 text-emerald-400 ml-auto" />}
                       </div>
                       <div className="text-[11px] sm:text-xs text-slate-400 mt-1.5 leading-relaxed">
-                        Ej: Suma 15, Suma 13. La suma de las categorías de la pareja debe respetar el límite.
+                        Ej: Suma 15, Suma 13. Suma de categorías.
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCategoryType('LIBRE')}
+                      className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all ${
+                        categoryType === 'LIBRE'
+                          ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 shadow-md shadow-emerald-500/10 ring-1 ring-emerald-500/50'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="font-black text-sm flex items-center gap-2">
+                        <span>Libre / Abierta</span>
+                        {categoryType === 'LIBRE' && <CheckCircle2 className="w-4 h-4 text-emerald-400 ml-auto" />}
+                      </div>
+                      <div className="text-[11px] sm:text-xs text-slate-400 mt-1.5 leading-relaxed">
+                        Sin restricción de nivel (Ej: Damas, Mixto, Libre).
                       </div>
                     </button>
                   </div>
                 </div>
 
-                {categoryType === 'CATEGORIA_UNICA' ? (
+                {categoryType === 'LIBRE' ? (
+                  <div className="space-y-3 p-4 bg-slate-950 border border-slate-800 rounded-2xl">
+                    <Label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                      Nombre de la Categoría Abierta
+                    </Label>
+                    <Input
+                      required
+                      value={customCategoryName}
+                      onChange={e => setCustomCategoryName(e.target.value)}
+                      placeholder="Ej: Categoría Libre, Damas, Mixto, Sub-18"
+                      className="h-11 bg-slate-900 border-slate-800 text-white rounded-xl"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                      Cualquier pareja registrada podrá inscribirse sin bloqueo por categoría.
+                    </p>
+                  </div>
+                ) : categoryType === 'CATEGORIA_UNICA' ? (
                   <div className="space-y-3 p-4 bg-slate-950 border border-slate-800 rounded-2xl">
                     <Label className="text-xs font-bold text-slate-300 uppercase tracking-wider">
                       Seleccionar Categoría Base
@@ -582,7 +623,7 @@ export default function TournamentWizardModal({
                     <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80">
                       <span className="text-slate-500 text-xs block">Categoría:</span>
                       <strong className="text-emerald-400 truncate block">
-                        {categoryType === 'CATEGORIA_UNICA' ? `${baseCategory} Categoría` : `Suma ${targetSum}`}
+                        {categoryType === 'LIBRE' ? (customCategoryName.trim() || 'Categoría Libre') : categoryType === 'CATEGORIA_UNICA' ? `${baseCategory} Categoría` : `Suma ${targetSum}`}
                       </strong>
                     </div>
                     <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80">
