@@ -1,12 +1,14 @@
 export const dynamic = 'force-dynamic';
 
-import { getPublicCourts } from "@/actions/public-bookings";
+import { getPublicCourts, getMySessionBookings } from "@/actions/public-bookings";
 import { getSettings } from "@/actions/settings";
 import { getPublicTournaments } from "@/actions/public-tournaments";
 import BookingFlow from "@/components/BookingFlow";
 import BookingFlowChat from "@/components/BookingFlowChat";
 import PublicNavbar from "@/components/PublicNavbar";
 import BrandBackground from "@/components/BrandBackground";
+import ModernPublicShell from "@/components/modern/ModernPublicShell";
+import ModernBookingExperience from "@/components/modern/ModernBookingExperience";
 import Link from "next/link";
 import { Trophy, ChevronRight } from "lucide-react";
 import { cookies } from "next/headers";
@@ -129,6 +131,55 @@ export default async function HomePage() {
             </a>
           )}
         </div>
+      </div>
+    );
+  }
+
+  // EXPERIENCIA MODERNA PRO SPORT 2026 (opcional por club, conserva Clásico Original intacto)
+  if (branding.appStyle === 'modern' && appLayout !== 'chat') {
+    const myBookingsRes = session ? await getMySessionBookings() : null;
+    const nextBooking =
+      myBookingsRes?.data
+        ?.filter((b) => !b.isPast && b.status !== 'CANCELLED')
+        .sort((a, b) => a.startIso.localeCompare(b.startIso))[0] || null;
+
+    return (
+      <div
+        data-theme={theme}
+        className={themeData.themeClass}
+        style={cssVars as React.CSSProperties}
+      >
+        <ModernPublicShell
+          branding={branding}
+          features={{
+            tournamentsEnabled: settings?.tournamentsEnabled,
+            rankingsEnabled: settings?.rankingsEnabled,
+            classesEnabled: settings?.classesEnabled,
+            usersModuleEnabled: settings?.usersModuleEnabled,
+            playerCategoriesEnabled: settings?.playerCategoriesEnabled,
+            communityEnabled: settings?.communityEnabled,
+            currentAccountEnabled: settings?.currentAccountEnabled,
+            whatsappReservations: settings?.whatsappReservations,
+            contactPhone: settings?.contactPhone,
+            apiPhone: settings?.apiPhone,
+          }}
+          session={session}
+          unreadMessages={unreadMessages}
+        >
+          <ModernBookingExperience
+            courts={courts}
+            branding={branding}
+            sysSettings={settings}
+            session={session}
+            today={today}
+            nextBooking={nextBooking}
+            activeTournament={
+              activeTournament
+                ? { id: activeTournament.id, name: activeTournament.name, status: activeTournament.status }
+                : null
+            }
+          />
+        </ModernPublicShell>
       </div>
     );
   }

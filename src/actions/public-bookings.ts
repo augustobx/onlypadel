@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { getUserSession } from '@/actions/user-auth';
 import { normalizePhoneForWhatsApp } from '@/lib/whatsapp/notifications';
 import { PENDING_BOOKING_TTL_MS } from '@/lib/bookings/constants';
 import { getActiveClubClassesForCourtDay } from '@/lib/classes/availability';
@@ -344,5 +345,96 @@ export async function cancelPublicBooking(bookingId: string, phone: string) {
     } catch (error) {
         console.error("Error cancelling public booking:", error);
         return { success: false, error: 'Error del servidor al intentar cancelar.' };
+    }
+}
+
+export interface ClientBookingTicket {
+    id: string;
+    courtName: string;
+    courtSurface: string;
+    dateStr: string;
+    dateFormatted: string;
+    time: string;
+    endTime: string;
+    status: string;
+    totalAmount: number;
+    isPast: boolean;
+    startIso: string;
+}
+
+export async function getMySessionBookings(): Promise<{
+    success: boolean;
+    authenticated: boolean;
+    data: ClientBookingTicket[];
+}> {
+    try {
+        const session = await getUserSession();
+        if (!session) {
+            return { success: true, authenticated: false, data: [] };
+        }
+
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        const bookings = await prisma.booking.findMany({
+            where: {
+                OR: [
+                    { userId: session.id },
+                    ...(session.dni ? [{ user: { dni: session.dni } }] : []),
+                ],
+                startTime: { gte: thirtyDaysAgo },
+            },
+            include: { court: true },
+            orderBy: { startTime: 'desc' },
+            take: 40,
+        });
+
+        const now = new Date();
+        const data: ClientBookingTicket[] = bookings.map((b) => {
+            const start = new Date(b.startTime);
+            const end = new Date(b.endTime);
+            const dateStr = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+            }).format(start);
+            const dateFormatted = start.toLocaleDateString('es-AR', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+            });
+            const time = start.toLocaleTimeString('es-AR', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+            });
+            const endTime = end.toLocaleTimeString('es-AR', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+            });
+            return {
+                id: b.id,
+                courtName: b.court?.name || 'Cancha',
+                courtSurface: b.court?.surface || 'Piso Sintético',
+                dateStr,
+                dateFormatted,
+                time,
+                endTime,
+                status: b.status,
+                totalAmount: Number(b.totalAmount || 0),
+                isPast: end < now,
+                startIso: start.toISOString(),
+            };
+        });
+
+        return { success: true, authenticated: true, data };
+    } catch (error) {
+        console.error('Error fetching session bookings:', error);
+        return { success: false, authenticated: false, data: [] };
     }
 }

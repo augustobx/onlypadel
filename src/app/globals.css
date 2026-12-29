@@ -323,3 +323,60 @@
 @supports (min-height: 100dvh) {
   .min-h-screen { min-height: 100dvh; }
 }
+
+/* --- PRO SPORT 2026 (APP CLIENTES MODERNA) --- */
+[data-app-style="modern"] {
+  --font-display: var(--font-jakarta), var(--font-geist-sans), system-ui, sans-serif;
+  --font-num: var(--font-jetbrains), var(--font-geist-mono), monospace;
+}
+
+.font-display {
+  font-family: var(--font-jakarta), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.font-num {
+  font-family: var(--font-jetbrains), var(--font-geist-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar,
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar,
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pro-glass-card {
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, rgba(255, 255, 255, 0.14));
+}
+
+.dark .pro-glass-card {
+  background: color-mix(in srgb, var(--card) 78%, rgba(2, 6, 23, 0.45));
+  border: 1px solid color-mix(in srgb, var(--border) 95%, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.pro-dock {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.22);
+}
+
+.dark .pro-dock {
+  background: rgba(9, 13, 24, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.pro-ticket-divider {
+  border-top: 1.5px dashed color-mix(in srgb, var(--border) 100%, rgba(148, 163, 184, 0.4));
+}
+

@@ -169,6 +169,7 @@ export async function updateSystemSettings(formData: FormData) {
     const theme = ['light', 'dark', 'cyber-padel', 'sunset-clay', 'ocean-frost'].includes(rawTheme) ? rawTheme : 'light';
 
     const appLayout = formData.get("appLayout") === "chat" ? "chat" : "classic";
+    const appStyle = formData.get("appStyle") === "modern" ? "modern" : "classic";
     const primaryColor = normalizeHexColor(formData.get("primaryColor") as string, "#10b981");
     const secondaryColor = normalizeHexColor(formData.get("secondaryColor") as string, "#0ea5e9");
 
@@ -250,6 +251,7 @@ export async function updateSystemSettings(formData: FormData) {
 
     const customEntries: { key: string; value: string }[] = [
       // Branding
+      { key: 'app_style', value: appStyle },
       { key: 'club_logo', value: clubLogo },
       { key: 'club_logo_dark', value: clubLogoDark },
       { key: 'pwa_icon_url', value: pwaIconUrl },
@@ -335,6 +337,11 @@ export async function updateSystemSettings(formData: FormData) {
     revalidatePath("/registro");
     revalidatePath("/recuperar-clave");
     revalidatePath("/manifest.webmanifest");
+    revalidatePath("/mis-turnos");
+    revalidatePath("/perfil");
+    revalidatePath("/ranking");
+    revalidatePath("/torneos");
+    revalidatePath("/clases");
     revalidatePath("/");
     return { success: true };
 

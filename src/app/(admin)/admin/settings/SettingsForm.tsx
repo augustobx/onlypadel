@@ -104,6 +104,9 @@ export default function SettingsForm({ settings }: { settings: ExtendedSettings 
   );
 
   // Temas, Colores y Fondo Global
+  const [appStyle, setAppStyle] = useState<'classic' | 'modern'>(
+    initialSettings.appStyle === 'modern' ? 'modern' : 'classic'
+  );
   const [selectedTheme, setSelectedTheme] = useState(initialSettings.theme || 'light');
   const [primaryColorVal, setPrimaryColorVal] = useState(initialSettings.primaryColor || '#10b981');
   const [secondaryColorVal, setSecondaryColorVal] = useState(initialSettings.secondaryColor || '#0ea5e9');
@@ -525,6 +528,71 @@ export default function SettingsForm({ settings }: { settings: ExtendedSettings 
             </CardHeader>
             <CardContent className="space-y-6">
               <input type="hidden" name="theme" value={selectedTheme} />
+              <input type="hidden" name="appStyle" value={appStyle} />
+
+              {/* Selector de Experiencia / Tema de la App de Clientes */}
+              <div className="space-y-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-[var(--color-primary)]" /> Experiencia Visual de la App de Clientes
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Elegí entre el diseño clásico original o la nueva interfaz moderna Pro Sport 2026 (cambiás cuando quieras).
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setAppStyle('classic')}
+                    className={`p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-2 ${
+                      appStyle === 'classic'
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 shadow-sm'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-sm text-slate-900 dark:text-white">Clásico Original</span>
+                      {appStyle === 'classic' && (
+                        <span className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-[var(--color-primary-foreground)] flex items-center justify-center">
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Mantiene exactamente el diseño original con barra superior, flujo de 3 pasos por cancha y vistas clásicas.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAppStyle('modern')}
+                    className={`p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-2 relative overflow-hidden ${
+                      appStyle === 'modern'
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 shadow-md ring-1 ring-[var(--color-primary)]/30'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-sm text-slate-900 dark:text-white">Pro Sport 2026</span>
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[var(--color-primary)] text-[var(--color-primary-foreground)]">
+                          Nuevo
+                        </span>
+                      </div>
+                      {appStyle === 'modern' && (
+                        <span className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-[var(--color-primary-foreground)] flex items-center justify-center">
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Estilo app nativa (tipo Playtomic): barra inferior flotante glass, Home Bento, reserva rápida todas las canchas, Player Card, Podios y Tickets.
+                    </p>
+                  </button>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {THEMES.map((th) => {

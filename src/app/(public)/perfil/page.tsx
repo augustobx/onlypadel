@@ -1,9 +1,12 @@
 import { getUserSession, logoutUser } from "@/actions/user-auth";
 import { getSettings } from "@/actions/settings";
 import { getUserCurrentAccount } from "@/actions/current-account";
+import { getTenantBranding } from "@/lib/branding";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import PublicNavbar from "@/components/PublicNavbar";
+import ModernPublicShell from "@/components/modern/ModernPublicShell";
+import ModernPerfilView from "@/components/modern/ModernPerfilView";
 import { 
   Trophy, CalendarDays, LogOut, Medal, CalendarClock, Phone, IdCard, 
   ChevronRight, Swords, Clock, BadgeCheck, Sparkles, FileText, ArrowDownLeft, ArrowUpRight, Settings, GraduationCap
@@ -11,7 +14,7 @@ import {
 import { DAY_NAMES_ES } from "@/lib/classes/schedule";
 import Link from "next/link";
 import Image from "next/image";
-import { getReadableForeground, normalizeHexColor, getThemeColors } from "@/lib/color";
+import { buildThemeCssVars, getReadableForeground, normalizeHexColor, getThemeColors } from "@/lib/color";
 import ProfileCommunitySection from "@/components/community/ProfileCommunitySection";
 
 export default async function PerfilPage() {
@@ -20,8 +23,12 @@ export default async function PerfilPage() {
         redirect("/login-usuario");
     }
 
-    const settings = await getSettings();
-    const themeColors = getThemeColors(settings?.theme, settings?.primaryColor, settings?.secondaryColor);
+    const [settings, branding] = await Promise.all([
+        getSettings(),
+        getTenantBranding(),
+    ]);
+    const themeColors = getThemeColors(branding.theme, branding.primaryColor, branding.secondaryColor);
+    const cssVars = buildThemeCssVars(branding.theme, branding.primaryColor, branding.secondaryColor);
     const primaryColor = themeColors.primary;
     const secondaryColor = themeColors.secondary;
 
@@ -117,6 +124,51 @@ export default async function PerfilPage() {
 
     // Iniciales para el avatar
     const initials = `${(session.name || '').charAt(0)}${(session.lastName || '').charAt(0)}`.toUpperCase() || 'TP';
+
+    if (branding.appStyle === 'modern') {
+        return (
+            <div data-theme={themeColors.themeName} className={themeColors.themeClass} style={cssVars as React.CSSProperties}>
+                <ModernPublicShell
+                    branding={branding}
+                    features={{
+                        tournamentsEnabled: settings?.tournamentsEnabled,
+                        rankingsEnabled: settings?.rankingsEnabled,
+                        classesEnabled: settings?.classesEnabled,
+                        usersModuleEnabled: settings?.usersModuleEnabled,
+                        playerCategoriesEnabled: settings?.playerCategoriesEnabled,
+                        communityEnabled: settings?.communityEnabled,
+                        currentAccountEnabled: settings?.currentAccountEnabled,
+                        whatsappReservations: settings?.whatsappReservations,
+                        contactPhone: settings?.contactPhone,
+                        apiPhone: settings?.apiPhone,
+                    }}
+                    session={{
+                        id: session.id,
+                        name: session.name,
+                        lastName: session.lastName,
+                        category: officialCategoryName,
+                        avatarUrl: userProfile?.avatarUrl,
+                    }}
+                >
+                    <ModernPerfilView
+                        branding={branding}
+                        session={session}
+                        userProfile={userProfile}
+                        officialCategoryName={officialCategoryName}
+                        categoryColor={categoryColor}
+                        activeBookingsCount={activeBookingsCount}
+                        playedBookingsCount={playedBookingsCount}
+                        teamsCount={teams.length}
+                        accountBalance={accountData ? accountData.balance : null}
+                        upcomingBookings={upcomingPlayerBookings}
+                        classEnrollments={classEnrollments}
+                        upcomingMatches={upcomingMatches}
+                        isCommunityEnabled={isCommunityEnabled}
+                    />
+                </ModernPublicShell>
+            </div>
+        );
+    }
 
     return (
         <div 

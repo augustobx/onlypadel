@@ -5,8 +5,10 @@ import { isPlatformRequest } from '@/lib/tenant-context';
 export type SplashMode = 'logo' | 'blurred_bg' | 'full_image';
 export type SplashLogoSize = 'sm' | 'md' | 'lg';
 export type AdminLoginStyle = 'nanolabs' | 'club_blurred';
+export type ClientAppStyle = 'classic' | 'modern';
 
 export const BRANDING_SETTING_KEYS = [
+  'app_style',
   'club_logo',
   'club_logo_dark',
   'pwa_icon_url',
@@ -62,6 +64,7 @@ export interface TenantBranding {
   pwaIconUrl: string;
 
   // Tema y colores
+  appStyle: ClientAppStyle;
   theme: string;
   themeClass: string;
   isDark: boolean;
@@ -188,6 +191,8 @@ export function buildBrandingFromRecords(
 
   const adminLoginStyle: AdminLoginStyle =
     customMap.admin_login_style === 'club_blurred' ? 'club_blurred' : 'nanolabs';
+  const appStyle: ClientAppStyle =
+    customMap.app_style === 'modern' ? 'modern' : 'classic';
 
   const splashName =
     (system?.splashName || '').trim() && system?.splashName !== 'OnlyPadel'
@@ -214,6 +219,7 @@ export function buildBrandingFromRecords(
     clubLogoDark,
     pwaIconUrl,
 
+    appStyle,
     theme: themeData.themeName,
     themeClass: themeData.themeClass,
     isDark: themeData.isDark,

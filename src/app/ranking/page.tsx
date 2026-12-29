@@ -2,36 +2,97 @@ import Link from 'next/link';
 import { ArrowLeft, BarChart3, Crown, Medal, Trophy, UserRound } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getUserSession } from '@/actions/user-auth';
+import { getSettings } from '@/actions/settings';
+import { getTenantBranding } from '@/lib/branding';
 import PublicNavbar from '@/components/PublicNavbar';
-import { getReadableForeground, normalizeHexColor } from '@/lib/color';
+import ModernPublicShell from '@/components/modern/ModernPublicShell';
+import ModernRankingView from '@/components/modern/ModernRankingView';
+import { buildThemeCssVars, getThemeColors } from '@/lib/color';
 import { rankingDisplayName, sortRankingEntries } from '@/lib/rankings';
 
+export const dynamic = 'force-dynamic';
+
 export default async function PublicRankingPage() {
-  const [settings, session] = await Promise.all([
-    prisma.systemSetting.findFirst({ where: { id: 1 } }),
+  const [settings, branding, session] = await Promise.all([
+    getSettings(),
+    getTenantBranding(),
     getUserSession(),
   ]);
-  const primaryColor = normalizeHexColor(settings?.primaryColor, '#10b981');
-  const secondaryColor = normalizeHexColor(settings?.secondaryColor, '#0ea5e9');
-  const categories = settings?.rankingsEnabled === false ? [] : await prisma.rankingCategory.findMany({
-    where: { isPublished: true },
-    orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
-    include: {
-      entries: {
-        include: { user: { select: { id: true, name: true, lastName: true } } },
-      },
-    },
-  });
+
+  const themeData = getThemeColors(branding.theme, branding.primaryColor, branding.secondaryColor);
+  const cssVars = buildThemeCssVars(branding.theme, branding.primaryColor, branding.secondaryColor);
+
+  const categories =
+    settings?.rankingsEnabled === false
+      ? []
+      : await prisma.rankingCategory.findMany({
+          where: { isPublished: true },
+          orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
+          include: {
+            entries: {
+              include: { user: { select: { id: true, name: true, lastName: true } } },
+            },
+          },
+        });
+
+  if (branding.appStyle === 'modern') {
+    const mapped = categories.map((cat) => {
+      const sorted = sortRankingEntries(cat.entries, cat.sortMode);
+      return {
+        id: cat.id,
+        name: cat.name,
+        description: cat.description,
+        showPoints: cat.showPoints,
+        showPlayed: cat.showPlayed,
+        showWon: cat.showWon,
+        showLost: cat.showLost,
+        entries: sorted.map((entry) => ({
+          id: entry.id,
+          displayName: rankingDisplayName(entry),
+          isCurrentUser: Boolean(session?.id && entry.userId === session.id),
+          points: entry.points,
+          matchesPlayed: entry.matchesPlayed,
+          matchesWon: entry.matchesWon,
+          matchesLost: entry.matchesLost,
+        })),
+      };
+    });
+
+    return (
+      <div data-theme={themeData.themeName} className={themeData.themeClass} style={cssVars as React.CSSProperties}>
+        <ModernPublicShell
+          branding={branding}
+          features={{
+            tournamentsEnabled: settings?.tournamentsEnabled,
+            rankingsEnabled: settings?.rankingsEnabled,
+            classesEnabled: settings?.classesEnabled,
+            usersModuleEnabled: settings?.usersModuleEnabled,
+            playerCategoriesEnabled: settings?.playerCategoriesEnabled,
+            communityEnabled: settings?.communityEnabled,
+            currentAccountEnabled: settings?.currentAccountEnabled,
+            whatsappReservations: settings?.whatsappReservations,
+            contactPhone: settings?.contactPhone,
+            apiPhone: settings?.apiPhone,
+          }}
+          session={session}
+          maxWidthClass="max-w-2xl"
+        >
+          <ModernRankingView
+            categories={mapped}
+            rankingsEnabled={settings?.rankingsEnabled !== false}
+            primaryColor={branding.primaryColor}
+            primaryForeground={branding.primaryForeground}
+          />
+        </ModernPublicShell>
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`${settings?.theme === 'dark' ? 'dark' : ''} min-h-dvh bg-slate-100 dark:bg-slate-950`}
-      style={{
-        '--color-primary': primaryColor,
-        '--color-primary-foreground': getReadableForeground(primaryColor),
-        '--color-secondary': secondaryColor,
-        '--color-secondary-foreground': getReadableForeground(secondaryColor),
-      } as React.CSSProperties}
+      data-theme={themeData.themeName}
+      className={`${themeData.themeClass} min-h-dvh bg-slate-100 dark:bg-slate-950`}
+      style={cssVars as React.CSSProperties}
     >
       <div className="mx-auto min-h-dvh max-w-5xl bg-white shadow-xl dark:bg-slate-900">
         <PublicNavbar sysSettings={settings} />
