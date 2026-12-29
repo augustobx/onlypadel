@@ -1,8 +1,9 @@
 import AdminSidebar from "@/components/AdminSidebar";
+import MobileAutoRedirect from "@/components/admin-mobile/MobileAutoRedirect";
 import { getAdminSession } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getReadableForeground, getThemeColors } from "@/lib/color";
+import { buildThemeCssVars, getThemeColors } from "@/lib/color";
 import { FEATURE_KEYS, hasTenantFeature } from "@/lib/features";
 
 export default async function AdminLayout({
@@ -24,23 +25,18 @@ export default async function AdminLayout({
   const theme = settings?.theme || 'light';
   const themeData = getThemeColors(theme, settings?.primaryColor, settings?.secondaryColor);
   const themeClass = themeData.themeClass;
-  const primaryColor = themeData.primary;
-  const secondaryColor = themeData.secondary;
+  const cssVars = buildThemeCssVars(theme, settings?.primaryColor, settings?.secondaryColor);
   const clubLogo = logoSetting?.value || settings?.splashLogo || '';
-  const clubName = settings?.topbarName || settings?.clubName || 'OnlyPadel';
-  const sportEmoji = settings?.sportEmoji || '🎾';
+  const clubName = settings?.topbarName || settings?.clubName || 'Club de Pádel';
+  const sportEmoji = settings?.sportEmoji && settings.sportEmoji !== '?' ? settings.sportEmoji : '🎾';
 
   return (
     <div
       data-theme={themeData.themeName}
       className={`${themeClass} flex flex-col md:flex-row min-h-screen bg-[var(--background,#f8fafc)] text-[var(--foreground,#0f172a)] transition-colors duration-300`}
-      style={{
-        '--color-primary': primaryColor,
-        '--color-primary-foreground': getReadableForeground(primaryColor),
-        '--color-secondary': secondaryColor,
-        '--color-secondary-foreground': getReadableForeground(secondaryColor),
-      } as React.CSSProperties}
+      style={cssVars as React.CSSProperties}
     >
+      <MobileAutoRedirect />
       <AdminSidebar 
         enabledFeatures={enabledFeatures} 
         clubName={clubName}

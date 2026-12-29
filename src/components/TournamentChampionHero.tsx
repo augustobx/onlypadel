@@ -28,7 +28,7 @@ export default function TournamentChampionHero({
   };
 
   const handleShare = () => {
-    const shareText = `🏆 ¡Felicitaciones a los Campeones de OnlyPadel!\n🥇 ${champTeam.name || 'Campeones'} se consagraron campeones de ${current.categoryName} en ${tournamentName}.\n\nMirá todo el cuadro y las estadísticas en:\n${window.location.href}`;
+    const shareText = `🏆 ¡Felicitaciones a los Campeones!\n🥇 ${champTeam.name || 'Campeones'} se consagraron campeones de ${current.categoryName} en ${tournamentName}.\n\nMirá todo el cuadro y las estadísticas en:\n${window.location.href}`;
 
     if (navigator.share) {
       navigator.share({

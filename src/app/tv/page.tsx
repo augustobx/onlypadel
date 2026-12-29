@@ -2,12 +2,14 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { getTournamentDetails, getPublicTournaments } from '@/actions/public-tournaments';
+import { getSettings } from '@/actions/settings';
 import { Trophy, Wifi, Clock, Sparkles, Medal, Award } from 'lucide-react';
 import type { TournamentMatchView, TournamentView } from '@/lib/tournaments/types';
 import { getTournamentChampions } from '@/lib/tournaments/champions';
 
 export default function TvModePage() {
   const [tournament, setTournament] = useState<TournamentView | null>(null);
+  const [clubName, setClubName] = useState('Club de Pádel');
   const [slideIndex, setSlideIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [clock, setClock] = useState('');
@@ -27,7 +29,11 @@ export default function TvModePage() {
   // Fetch data
   const fetchData = useCallback(async () => {
     try {
-      const pubReq = await getPublicTournaments();
+      const [pubReq, settings] = await Promise.all([
+        getPublicTournaments(),
+        getSettings().catch(() => null),
+      ]);
+      if (settings?.clubName) setClubName(settings.clubName);
       const active = pubReq.data?.find((t) => t.status === 'ONGOING') ||
                      pubReq.data?.find((t) => t.status === 'REGISTRATION') ||
                      pubReq.data?.[0];
@@ -428,7 +434,7 @@ export default function TvModePage() {
       {/* FOOTER */}
       {/* ============================================================ */}
       <footer className="bg-slate-900/80 border-t border-slate-800 px-8 py-3 flex items-center justify-between shrink-0">
-        <p className="text-slate-600 font-bold text-sm">OnlyPadel</p>
+        <p className="text-slate-500 font-bold text-sm">{clubName}</p>
         <div className="flex items-center gap-3 text-slate-700 text-xs">
           <Clock className="w-3 h-3" />
           <span>Auto-refresh cada 30s</span>

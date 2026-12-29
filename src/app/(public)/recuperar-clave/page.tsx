@@ -1,22 +1,30 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
+import { getTenantBranding } from '@/lib/branding';
 import RecuperarClaveClient from './RecuperarClaveClient';
 import { Loader2 } from 'lucide-react';
 
-export const metadata = {
-  title: 'Recuperar Contraseña | OnlyPadel',
-  description: 'Restablecé tu contraseña de acceso a OnlyPadel.',
-};
+export const dynamic = 'force-dynamic';
 
-export default function RecuperarClavePage() {
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getTenantBranding();
+  return {
+    title: `Recuperar Contraseña | ${branding.clubName}`,
+    description: `Restablecé tu contraseña de acceso a ${branding.clubName}.`,
+  };
+}
+
+export default async function RecuperarClavePage() {
+  const branding = await getTenantBranding();
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-          <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+        <div className="min-h-screen flex items-center justify-center bg-[var(--background,#f8fafc)]">
+          <Loader2 className="w-8 h-8 animate-spin text-[var(--color-primary)]" />
         </div>
       }
     >
-      <RecuperarClaveClient />
+      <RecuperarClaveClient branding={branding} />
     </Suspense>
   );
 }

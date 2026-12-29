@@ -224,7 +224,7 @@ export default function UserPushConfig() {
 
         {supported === false ? (
           <div className="rounded-2xl bg-slate-100 dark:bg-slate-800 p-3 text-xs text-slate-500 dark:text-slate-400">
-            Este navegador o dispositivo no permite notificaciones push. En iPhone/iPad puede ser necesario instalar OnlyPadel en la pantalla de inicio.
+            Este navegador o dispositivo no permite notificaciones push. En iPhone/iPad puede ser necesario instalar la app en la pantalla de inicio.
           </div>
         ) : (
           <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-4">

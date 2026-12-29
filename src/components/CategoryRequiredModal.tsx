@@ -78,7 +78,7 @@ export default function CategoryRequiredModal({ initialSession }: { initialSessi
             Para continuar debes colocar tu categoría
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            El club ahora gestiona torneos y turnos con control estricto de nivel. Selecciona tu categoría oficial de juego para seguir disfrutando de OnlyPadel.
+            El club ahora gestiona torneos y turnos con control estricto de nivel. Selecciona tu categoría oficial de juego para continuar.
           </p>
         </div>
 

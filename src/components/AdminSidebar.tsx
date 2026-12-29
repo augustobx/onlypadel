@@ -8,7 +8,7 @@ import { logoutAdmin } from '@/actions/auth';
 import { 
   LayoutDashboard, Calendar, MapPin, CreditCard, Settings, Menu, X, LogOut, 
   Trophy, ClipboardList, CalendarDays, Users, BarChart3, BadgeCheck, ExternalLink,
-  Sparkles, Coffee, DollarSign, FileText, MessageSquare, GraduationCap
+  Sparkles, Coffee, DollarSign, FileText, MessageSquare, GraduationCap, Smartphone
 } from 'lucide-react';
 
 interface NavSection {
@@ -98,13 +98,29 @@ export default function AdminSidebar({
           <span className="truncate max-w-[180px]">{clubName}</span>
           <span className="text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-[var(--color-primary)] text-[var(--color-primary-foreground)]">Admin</span>
         </div>
-        <button 
-          aria-label={isOpen ? 'Cerrar menú' : 'Abrir menú'} 
-          onClick={() => setIsOpen(!isOpen)} 
-          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-        >
-          {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.sessionStorage.removeItem('onlypadel_admin_view');
+              }
+              router.push('/admin/m');
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[var(--color-primary)] text-[var(--color-primary-foreground)] text-[11px] font-black shadow-xs"
+            title="Volver al Panel Exclusivo Móvil"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span>Móvil</span>
+          </button>
+          <button 
+            aria-label={isOpen ? 'Cerrar menú' : 'Abrir menú'} 
+            onClick={() => setIsOpen(!isOpen)} 
+            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+          >
+            {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* OVERLAY MOBILE */}

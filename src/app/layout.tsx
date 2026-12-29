@@ -5,6 +5,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import '@/app/globals.css';
 import ConnectivityStatus from '@/components/ConnectivityStatus';
 import PasskeyEnrollmentPrompt from '@/components/PasskeyEnrollmentPrompt';
+import { getTenantBranding } from '@/lib/branding';
+import { buildThemeCssVars } from '@/lib/color';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,43 +18,40 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "OnlyPadel - Gestión integral de clubes",
-  description: "Plataforma SaaS para reservas, socios, canchas, rankings y torneos de pádel.",
-  manifest: "/manifest.json",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getTenantBranding();
+  const iconUrl = branding.pwaIconUrl || branding.clubLogo || '/favicon.ico';
 
-import { prisma } from '@/lib/prisma';
+  return {
+    title: branding.seoTitle,
+    description: branding.seoDescription,
+    manifest: "/manifest.webmanifest",
+    icons: {
+      icon: iconUrl,
+      apple: iconUrl,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  let themeClass = '';
-  let themeName = 'light';
-  try {
-    const settings = await prisma.systemSetting.findFirst({ where: { id: 1 }, select: { theme: true } });
-    if (settings?.theme) {
-      themeName = settings.theme;
-      if (['cyber-padel', 'sunset-clay', 'ocean-frost'].includes(settings.theme)) {
-        themeClass = `dark theme-${settings.theme}`;
-      } else if (settings.theme === 'dark') {
-        themeClass = 'dark';
-      }
-    }
-  } catch {}
+  const branding = await getTenantBranding();
+  const cssVars = buildThemeCssVars(branding.theme, branding.primaryColor, branding.secondaryColor);
 
   return (
     <html
       lang="es"
       suppressHydrationWarning
-      data-theme={themeName}
-      className={`${geistSans.variable} ${geistMono.variable} ${themeClass} h-full antialiased`}
+      data-theme={branding.theme}
+      className={`${geistSans.variable} ${geistMono.variable} ${branding.themeClass} h-full antialiased`}
+      style={cssVars as React.CSSProperties}
     >
       <body className="min-h-full flex flex-col bg-[var(--background,#f8fafc)] text-[var(--foreground,#0f172a)]">
         <ConnectivityStatus />
-        <PasskeyEnrollmentPrompt />
+        <PasskeyEnrollmentPrompt clubName={branding.clubName} />
         {children}
       </body>
     </html>

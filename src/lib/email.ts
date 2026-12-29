@@ -17,16 +17,21 @@ export type SendEmailOptions = {
 export async function sendEmail({ to, subject, html, from }: SendEmailOptions): Promise<{ success: boolean; error?: string }> {
   // Cargar configuración guardada en base de datos si falta en variables de entorno
   let customMap: Record<string, string> = {};
+  let clubName = 'Tu Club';
   try {
-    const dbSettings = await prisma.setting.findMany({
-      where: {
-        key: { in: ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from', 'resend_api_key', 'brevo_api_key'] }
-      }
-    });
+    const [dbSettings, sys] = await Promise.all([
+      prisma.setting.findMany({
+        where: {
+          key: { in: ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from', 'resend_api_key', 'brevo_api_key', 'email_sender_name'] }
+        }
+      }),
+      prisma.systemSetting.findFirst({ where: { id: 1 }, select: { clubName: true } }),
+    ]);
     customMap = Object.fromEntries(dbSettings.map(s => [s.key, s.value]));
+    clubName = customMap['email_sender_name'] || sys?.clubName || 'Tu Club';
   } catch {}
 
-  const fromAddress = from || process.env.SMTP_FROM || customMap['smtp_from'] || process.env.EMAIL_FROM || 'OnlyPadel <no-reply@onlypadel.local>';
+  const fromAddress = from || customMap['smtp_from'] || process.env.SMTP_FROM || process.env.EMAIL_FROM || `${clubName} <no-reply@onlypadel.local>`;
   
   // 1. Resend API si está configurado (en env o en base de datos)
   const resendApiKey = process.env.RESEND_API_KEY || customMap['resend_api_key'];
@@ -64,7 +69,7 @@ export async function sendEmail({ to, subject, html, from }: SendEmailOptions): 
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          sender: { email: fromAddress.includes('<') ? fromAddress.replace(/.*<([^>]+)>.*/, '$1') : fromAddress, name: 'OnlyPadel' },
+          sender: { email: fromAddress.includes('<') ? fromAddress.replace(/.*<([^>]+)>.*/, '$1') : fromAddress, name: clubName },
           to: [{ email: to }],
           subject,
           htmlContent: html,

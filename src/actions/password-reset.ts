@@ -98,8 +98,8 @@ export async function requestPasswordReset(identifier: string) {
 
         <hr style="border: none; border-top: 1px solid #f1f5f9; margin: 24px 0;" />
 
-        <div style="text-align: center; color: #cbd5e1; font-size: 11px;">
-          ${clubName} • Sistema OnlyPadel
+        <div style="text-align: center; color: #94a3b8; font-size: 11px;">
+          ${clubName}
         </div>
       </div>
     `;

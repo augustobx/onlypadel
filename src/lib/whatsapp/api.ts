@@ -4,12 +4,17 @@ import { requireTenantFeature } from '@/lib/features';
 
 async function getConfig() {
     await requireTenantFeature('whatsapp');
-    const settings = await prisma.systemSetting.findFirst({
-        where: { id: 1 },
-        select: { whatsappToken: true, whatsappPhoneId: true },
-    });
+    const [settings, footerSetting] = await Promise.all([
+        prisma.systemSetting.findFirst({
+            where: { id: 1 },
+            select: { whatsappToken: true, whatsappPhoneId: true, clubName: true, sportEmoji: true },
+        }),
+        prisma.setting.findFirst({ where: { key: 'whatsapp_footer' } }),
+    ]);
     const token = settings?.whatsappToken || process.env.WHATSAPP_TOKEN;
     const phoneId = settings?.whatsappPhoneId || process.env.WHATSAPP_PHONE_ID;
+    const emoji = settings?.sportEmoji && settings.sportEmoji !== '?' ? settings.sportEmoji : '🎾';
+    const footerText = footerSetting?.value?.trim() || `${settings?.clubName || 'Tu Club'} ${emoji}`;
 
     if (!token || !phoneId) {
         throw new Error('❌ Faltan WHATSAPP_TOKEN o WHATSAPP_PHONE_ID en .env');
@@ -17,6 +22,7 @@ async function getConfig() {
 
     return {
         url: `https://graph.facebook.com/v20.0/${phoneId}/messages`,
+        footerText,
         headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -118,7 +124,7 @@ export async function sendInteractiveList(
     headerText: string,
     rows: { id: string; title: string; description?: string }[]
 ) {
-    const { url, headers } = await getConfig();
+    const { url, headers, footerText } = await getConfig();
 
     const payload = {
         messaging_product: 'whatsapp',
@@ -129,7 +135,7 @@ export async function sendInteractiveList(
             type: 'list',
             header: { type: 'text', text: headerText },
             body: { text: bodyText },
-            footer: { text: 'OnlyPadel 🎾' },
+            footer: { text: footerText.substring(0, 60) },
             action: {
                 button: buttonTitle,
                 sections: [

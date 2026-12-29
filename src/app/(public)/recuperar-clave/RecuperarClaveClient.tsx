@@ -5,8 +5,12 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { requestPasswordReset, validateResetToken, resetPasswordWithToken } from '@/actions/password-reset';
 import { KeyRound, Mail, Lock, CheckCircle2, AlertCircle, ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
+import type { TenantBranding } from '@/lib/branding';
+import BrandBackground from '@/components/BrandBackground';
 
-export default function RecuperarClaveClient() {
+export default function RecuperarClaveClient({ branding }: { branding?: TenantBranding }) {
+  const hasClubLogo = /^(https?:\/\/|\/|data:image\/)/i.test(branding?.clubLogo || '');
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get('token');
@@ -79,8 +83,19 @@ export default function RecuperarClaveClient() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-4">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800 p-8">
+    <div className="min-h-screen relative flex items-center justify-center bg-[var(--background,#f8fafc)] p-4 overflow-hidden">
+      <BrandBackground
+        imageUrl={branding?.loginBgImage || branding?.appBgImage}
+        blurPx={branding?.loginBgBlur ?? 12}
+        overlayPercent={branding?.loginBgOverlay ?? 55}
+        fixed
+      />
+      <div className="relative z-10 w-full max-w-md bg-[var(--card,#ffffff)]/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-[var(--border,#e2e8f0)] p-8">
+        {hasClubLogo && branding?.clubLogo && (
+          <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200/70 shadow-xs flex items-center justify-center mx-auto mb-4 p-1.5">
+            <Image src={branding.clubLogo} alt={branding.clubName} width={48} height={48} unoptimized className="max-w-full max-h-full object-contain" />
+          </div>
+        )}
 
         {/* 1. ESTADO DE VALIDACIÓN DEL TOKEN */}
         {tokenValidating && (

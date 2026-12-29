@@ -1,0 +1,124 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  DollarSign, FileText, GraduationCap, Repeat, MapPin, Users,
+  CreditCard, BarChart3, BadgeCheck, Settings, MessageSquare,
+  ExternalLink, Monitor, LogOut, ClipboardList
+} from 'lucide-react';
+import { logoutAdmin } from '@/actions/auth';
+
+interface MobileMoreMenuProps {
+  stats: {
+    todayBookings: number;
+    activeCourts: number;
+    pendingRevenue: number;
+    activeTournaments: number;
+  };
+  enabledFeatures: string[];
+}
+
+export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMenuProps) {
+  const router = useRouter();
+
+  const shortcuts = [
+    { href: '/admin/caja', label: 'Caja Diaria', icon: DollarSign, color: 'text-emerald-500 bg-emerald-500/10', feature: 'reservations' },
+    { href: '/admin/cuentas-corrientes', label: 'Ctas. Corrientes', icon: FileText, color: 'text-amber-500 bg-amber-500/10', feature: 'reservations' },
+    { href: '/admin/abonos', label: 'Abonos Fijos', icon: Repeat, color: 'text-purple-500 bg-purple-500/10', feature: 'reservations' },
+    { href: '/admin/clases', label: 'Clases', icon: GraduationCap, color: 'text-cyan-500 bg-cyan-500/10', feature: 'classes' },
+    { href: '/admin/courts', label: 'Canchas', icon: MapPin, color: 'text-blue-500 bg-blue-500/10', feature: 'reservations' },
+    { href: '/admin/usuarios', label: 'Socios', icon: Users, color: 'text-indigo-500 bg-indigo-500/10', feature: 'users' },
+    { href: '/admin/expenses', label: 'Gastos', icon: CreditCard, color: 'text-rose-500 bg-rose-500/10', feature: 'expenses' },
+    { href: '/admin/history', label: 'Historial', icon: ClipboardList, color: 'text-slate-500 bg-slate-500/10', feature: 'reservations' },
+    { href: '/admin/rankings', label: 'Rankings', icon: BarChart3, color: 'text-emerald-500 bg-emerald-500/10', feature: 'rankings' },
+    { href: '/admin/categorias-jugadores', label: 'Categorías', icon: BadgeCheck, color: 'text-sky-500 bg-sky-500/10', feature: 'player_categories' },
+    { href: '/admin/comunidad', label: 'Comunidad', icon: MessageSquare, color: 'text-violet-500 bg-violet-500/10', feature: 'community' },
+    { href: '/admin/settings', label: 'Personalización', icon: Settings, color: 'text-amber-500 bg-amber-500/10' },
+  ].filter((item) => !item.feature || enabledFeatures.includes(item.feature));
+
+  const goToDesktop = (href: string) => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem('onlypadel_admin_view', 'desktop');
+    }
+    router.push(href);
+  };
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    router.push('/login');
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Resumen Diario */}
+      <div className="p-4 rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 text-white space-y-3 shadow-lg">
+        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+          Resumen de Hoy
+        </p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="p-3 rounded-2xl bg-white/10">
+            <p className="text-[10px] font-bold text-slate-300">Reservas hoy</p>
+            <p className="text-xl font-black">{stats.todayBookings}</p>
+          </div>
+          <div className="p-3 rounded-2xl bg-white/10">
+            <p className="text-[10px] font-bold text-slate-300">Por cobrar hoy</p>
+            <p className="text-xl font-black font-mono text-amber-300">
+              ${Number(stats.pendingRevenue).toLocaleString('es-AR')}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Grilla de accesos */}
+      <div className="grid grid-cols-3 gap-2.5">
+        {shortcuts.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.href}
+              type="button"
+              onClick={() => goToDesktop(item.href)}
+              className="p-3.5 rounded-2xl bg-card border border-border flex flex-col items-center justify-center gap-2 text-center active:scale-95 transition-transform"
+            >
+              <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${item.color}`}>
+                <Icon className="w-5 h-5" />
+              </span>
+              <span className="text-[11px] font-black leading-tight">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Acciones de vista y sesión */}
+      <div className="space-y-2 pt-2">
+        <Link
+          href="/"
+          target="_blank"
+          className="w-full py-3.5 px-4 rounded-2xl bg-card border border-border text-xs font-black flex items-center justify-between"
+        >
+          <span>Ver App Pública del Club</span>
+          <ExternalLink className="w-4 h-4 text-muted-foreground" />
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => goToDesktop('/admin/dashboard')}
+          className="w-full py-3.5 px-4 rounded-2xl bg-card border border-border text-xs font-black flex items-center justify-between"
+        >
+          <span>Abrir Versión Escritorio Completa</span>
+          <Monitor className="w-4 h-4 text-muted-foreground" />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full py-3.5 px-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-black flex items-center justify-between"
+        >
+          <span>Cerrar Sesión Admin</span>
+          <LogOut className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}

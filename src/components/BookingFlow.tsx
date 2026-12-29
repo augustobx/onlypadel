@@ -26,12 +26,24 @@ interface CourtOption {
 }
 
 import ClubAnnouncementBoard from '@/components/ClubAnnouncementBoard';
+import BrandBackground from '@/components/BrandBackground';
 
 interface PublicSettings {
   splashDuration?: number;
   bubbleDuration?: number;
   splashLogo?: string | null;
   splashName?: string | null;
+  splashSubtitle?: string | null;
+  splashBgImage?: string | null;
+  splashBgBlur?: number;
+  splashBgOverlay?: number;
+  splashLogoSize?: 'sm' | 'md' | 'lg' | null;
+  appBgImage?: string | null;
+  appBgBlur?: number;
+  appBgOverlay?: number;
+  heroTitle?: string | null;
+  heroSubtitle?: string | null;
+  clubLogoDark?: string | null;
   clubName?: string | null;
   sportEmoji?: string | null;
   pwaEnabled?: boolean;
@@ -51,7 +63,7 @@ interface PublicSettings {
   usersModuleEnabled?: boolean;
   requireDepositForRegistered?: boolean;
   clubLogo?: string | null;
-  splashMode?: 'logo' | 'full_image' | null;
+  splashMode?: 'logo' | 'blurred_bg' | 'full_image' | null;
   splashFullImage?: string | null;
   contactPhone?: string | null;
   courtPhone?: string | null;
@@ -81,16 +93,28 @@ function formatLocalDateStr(date: Date): string {
 export default function BookingFlow({ courts, sysSettings, session, today }: { courts: CourtOption[], sysSettings?: PublicSettings | null, session?: UserSession | null, today: string }) {
 
   // VARIABLES DINÁMICAS DESDE LA BASE DE DATOS
-  const splashDuration = sysSettings?.splashDuration || 1800;
+  const splashDuration = sysSettings?.splashDuration ?? 1800;
   const bubbleDuration = sysSettings?.bubbleDuration || 3000;
-  const splashLogo = sysSettings?.clubLogo || sysSettings?.splashLogo || "";
+  const splashLogo = sysSettings?.clubLogoDark || sysSettings?.clubLogo || sysSettings?.splashLogo || "";
   const hasSplashLogo = /^(https?:\/\/|\/|data:image\/)/i.test(splashLogo);
   const splashMode = sysSettings?.splashMode || (sysSettings?.splashFullImage ? 'full_image' : 'logo');
   const splashFullImage = sysSettings?.splashFullImage || "";
   const hasSplashFullImage = splashMode === 'full_image' && /^(https?:\/\/|\/|data:image\/)/i.test(splashFullImage);
-  const splashName = sysSettings?.splashName || "OnlyPadel";
-  const clubName = sysSettings?.clubName || "Padel Club";
-  const sportEmoji = sysSettings?.sportEmoji || "🎾";
+  const splashBgImage = sysSettings?.splashBgImage || sysSettings?.appBgImage || "";
+  const hasSplashBlurredBg = splashMode === 'blurred_bg' && /^(https?:\/\/|\/|data:image\/)/i.test(splashBgImage);
+  const splashBgBlur = sysSettings?.splashBgBlur ?? 12;
+  const splashBgOverlay = sysSettings?.splashBgOverlay ?? 60;
+  const splashLogoSize = sysSettings?.splashLogoSize || 'md';
+  const splashLogoSizeCls = splashLogoSize === 'sm' ? 'w-20 h-20 md:w-24 md:h-24' : splashLogoSize === 'lg' ? 'w-36 h-36 md:w-40 md:h-40' : 'w-28 h-28 md:w-32 md:h-32';
+  const clubName = sysSettings?.clubName || "Club de Pádel";
+  const splashName = sysSettings?.splashName || clubName;
+  const splashSubtitle = sysSettings?.splashSubtitle || clubName;
+  const heroTitle = sysSettings?.heroTitle || "Reservá tu Cancha";
+  const heroSubtitle = sysSettings?.heroSubtitle || "Elegí día, horario y preparate para jugar.";
+  const appBgImage = sysSettings?.appBgImage || "";
+  const appBgBlur = sysSettings?.appBgBlur ?? 10;
+  const appBgOverlay = sysSettings?.appBgOverlay ?? 55;
+  const sportEmoji = sysSettings?.sportEmoji && sysSettings.sportEmoji !== "?" ? sysSettings.sportEmoji : "🎾";
 
   // ESTADOS Y REFS
   const slotsRef = useRef<HTMLDivElement>(null);
@@ -529,46 +553,58 @@ export default function BookingFlow({ courts, sysSettings, session, today }: { c
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/60 pointer-events-none" />
           
-          {/* Top Badge */}
           <div className="relative z-10 w-full flex justify-center pt-8 animate-in slide-in-from-top-4 duration-500">
             <span className="text-xs font-black tracking-widest uppercase px-4 py-1.5 rounded-full bg-white/10 text-white backdrop-blur-md border border-white/20">
               {clubName}
             </span>
           </div>
 
-          {/* Bottom Title & Spinner */}
-          <div className="relative z-10 w-full flex flex-col items-center text-center pb-8 space-y-3 animate-in slide-in-from-bottom-4 duration-500">
+          <div className="relative z-10 w-full flex flex-col items-center text-center pb-8 space-y-2 animate-in slide-in-from-bottom-4 duration-500">
             <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight drop-shadow-lg">
               {splashName}
             </h1>
-            <div className="w-8 h-8 border-3 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
+            {splashSubtitle && splashSubtitle !== splashName && (
+              <p className="text-xs font-bold tracking-widest uppercase text-white/80">{splashSubtitle}</p>
+            )}
+            <div className="w-8 h-8 border-3 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin mt-2"></div>
           </div>
         </div>
       );
     }
 
     return (
-      <div className="fixed inset-0 z-[100] bg-[var(--background,#030712)] text-[var(--foreground,#f8fafc)] flex flex-col items-center justify-center p-6 animate-in fade-in duration-300">
-        <div className="flex flex-col items-center animate-bounce">
-          {hasSplashLogo ? (
-            <Image 
-              src={splashLogo} 
-              alt={splashName} 
-              width={128} 
-              height={128} 
-              unoptimized 
-              className="w-28 h-28 md:w-32 md:h-32 object-contain mb-6 rounded-3xl shadow-[0_0_50px_var(--color-primary,rgba(16,185,129,0.3))] bg-white/5 p-2 border border-[var(--border,rgba(255,255,255,0.1))]" 
-            />
-          ) : (
-            <div className="w-24 h-24 bg-[var(--color-primary)] rounded-3xl flex items-center justify-center font-black text-[var(--color-primary-foreground)] text-5xl mb-6 shadow-[0_0_50px_var(--color-primary,rgba(16,185,129,0.4))]">
-              {sportEmoji}
-            </div>
-          )}
+      <div className="fixed inset-0 z-[100] bg-[var(--background,#030712)] text-[var(--foreground,#f8fafc)] flex flex-col items-center justify-center p-6 animate-in fade-in duration-300 overflow-hidden">
+        {hasSplashBlurredBg && (
+          <BrandBackground
+            imageUrl={splashBgImage}
+            blurPx={splashBgBlur}
+            overlayPercent={splashBgOverlay}
+          />
+        )}
+        <div className="relative z-10 flex flex-col items-center text-center">
+          <div className="flex flex-col items-center animate-bounce">
+            {hasSplashLogo ? (
+              <Image 
+                src={splashLogo} 
+                alt={splashName} 
+                width={160} 
+                height={160} 
+                unoptimized 
+                className={`${splashLogoSizeCls} object-contain mb-6 rounded-3xl shadow-[0_0_50px_var(--color-primary,rgba(16,185,129,0.3))] bg-white/10 backdrop-blur-md p-2.5 border border-white/15`} 
+              />
+            ) : (
+              <div className="w-24 h-24 bg-[var(--color-primary)] rounded-3xl flex items-center justify-center font-black text-[var(--color-primary-foreground)] text-5xl mb-6 shadow-[0_0_50px_var(--color-primary,rgba(16,185,129,0.4))]">
+                {sportEmoji}
+              </div>
+            )}
+          </div>
+          <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white mb-1.5 drop-shadow-md">
+            {splashName}
+          </h1>
+          <p className="text-[var(--color-primary)] font-bold tracking-widest text-xs md:text-sm uppercase drop-shadow">
+            {splashSubtitle}
+          </p>
         </div>
-        <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white mb-1.5 text-center">
-          {splashName}
-        </h1>
-        <p className="text-[var(--color-primary)] font-bold tracking-widest text-xs md:text-sm uppercase text-center">{clubName}</p>
       </div>
     );
   }
@@ -577,14 +613,23 @@ export default function BookingFlow({ courts, sysSettings, session, today }: { c
   return (
     <div className="w-full flex-1 flex flex-col relative bg-transparent">
 
-      {/* HEADER HERO RENOVADO CON SOPORTE DE TEMAS ÉPICOS */}
-      <div className="theme-hero-banner px-6 py-10 text-center relative z-10 rounded-b-[2.5rem] shadow-md border-b border-[var(--border,rgba(255,255,255,0.1))]">
-        <h2 className="text-3xl font-black tracking-tight text-white mb-2">
-          Reservá tu Cancha {sportEmoji}
-        </h2>
-        <p className="text-slate-300 text-sm font-medium opacity-90">
-          Elegí día, horario y preparate para jugar.
-        </p>
+      {/* HEADER HERO RENOVADO CON SOPORTE DE TEMAS ÉPICOS Y FONDO DESENFOCADO */}
+      <div className="theme-hero-banner px-6 py-10 text-center relative z-10 rounded-b-[2.5rem] shadow-md border-b border-[var(--border,rgba(255,255,255,0.1))] overflow-hidden">
+        {appBgImage && (
+          <BrandBackground
+            imageUrl={appBgImage}
+            blurPx={Math.max(4, Math.round(appBgBlur * 0.75))}
+            overlayPercent={Math.min(80, appBgOverlay + 10)}
+          />
+        )}
+        <div className="relative z-10">
+          <h2 className="text-3xl font-black tracking-tight text-white mb-2 drop-shadow">
+            {heroTitle} {sportEmoji}
+          </h2>
+          <p className="text-slate-200 text-sm font-medium opacity-95 drop-shadow-xs">
+            {heroSubtitle}
+          </p>
+        </div>
       </div>
 
       <div className="hide-scrollbar flex-1 space-y-7 overflow-y-auto p-5 pb-8 -mt-2">

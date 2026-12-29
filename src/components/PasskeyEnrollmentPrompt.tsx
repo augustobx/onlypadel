@@ -12,7 +12,7 @@ import { Fingerprint, Loader2, ShieldCheck, X } from 'lucide-react';
 
 const DISMISSED_KEY = 'onlypadel_passkey_prompt_dismissed';
 
-export default function PasskeyEnrollmentPrompt() {
+export default function PasskeyEnrollmentPrompt({ clubName = 'tu cuenta' }: { clubName?: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -140,7 +140,7 @@ export default function PasskeyEnrollmentPrompt() {
               ¿Querés activar Face ID?
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              La próxima vez podés entrar a OnlyPadel sin escribir tu DNI ni contraseña usando
+              La próxima vez podés entrar a {clubName} sin escribir tu DNI ni contraseña usando
               Face ID, huella, Touch ID o Windows Hello.
             </p>
           </div>
@@ -148,7 +148,7 @@ export default function PasskeyEnrollmentPrompt() {
           <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-emerald-100 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/25 p-3">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <p className="text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300">
-              Es seguro y opcional. Tu rostro o huella nunca se envían ni se guardan en OnlyPadel.
+              Es seguro y opcional. Tu rostro o huella nunca se envían ni se guardan en {clubName}.
             </p>
           </div>
 

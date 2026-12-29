@@ -94,7 +94,7 @@ export default function PasskeyManager({ initialPasskeys }: PasskeyManagerProps)
   }
 
   async function handleRemove(passkeyId: string) {
-    if (!window.confirm('¿Eliminar este acceso biométrico de OnlyPadel?')) return;
+    if (!window.confirm('¿Eliminar este acceso biométrico de este dispositivo?')) return;
 
     setRemovingId(passkeyId);
     setMessage('');
@@ -134,7 +134,7 @@ export default function PasskeyManager({ initialPasskeys }: PasskeyManagerProps)
         <div className="flex gap-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/25 border border-emerald-100 dark:border-emerald-900/50 p-3">
           <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <p className="text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300">
-            Tu rostro o huella nunca se envían a OnlyPadel. La verificación se realiza de forma segura en tu dispositivo.
+            Tu rostro o huella nunca salen de tu dispositivo. La verificación se realiza de forma segura localmente.
           </p>
         </div>
 

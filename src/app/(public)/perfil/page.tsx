@@ -299,7 +299,7 @@ export default async function PerfilPage() {
                                     <div>
                                         <p className="font-bold">Posees un saldo pendiente de pago.</p>
                                         <p className="text-[11px] opacity-90 mt-0.5">
-                                            Podés cancelarlo en recepción de OnlyPadel en efectivo o transferencia.
+                                            Podés cancelarlo en recepción de {settings?.clubName || 'el club'} en efectivo o transferencia.
                                         </p>
                                     </div>
                                 </div>
