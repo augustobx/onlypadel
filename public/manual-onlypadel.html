@@ -528,21 +528,25 @@
       counter-reset: step;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
 
     .steps li {
       counter-increment: step;
-      display: grid;
-      grid-template-columns: 28px minmax(0, 1fr);
-      gap: 10px;
-      align-items: start;
+      display: block;
+      position: relative;
+      padding-left: 38px;
+      min-height: 26px;
       font-size: 13.5px;
+      line-height: 1.65;
       color: var(--text);
     }
 
     .steps li::before {
       content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 1px;
       width: 26px;
       height: 26px;
       border-radius: 9px;
@@ -552,7 +556,6 @@
       font-size: 12px;
       display: grid;
       place-items: center;
-      margin-top: 1px;
     }
 
     .tip {
