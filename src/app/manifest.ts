@@ -33,10 +33,12 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       ];
 
   return {
+    id: '/',
     name: branding.clubName,
     short_name: branding.pwaShortName,
     description: branding.seoDescription,
     start_url: '/',
+    scope: '/',
     display: 'standalone',
     background_color: branding.isDark ? '#020617' : '#f8fafc',
     theme_color: branding.primaryColor || '#10b981',

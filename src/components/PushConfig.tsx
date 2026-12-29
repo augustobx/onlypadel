@@ -1,181 +1,139 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Bell, BellOff } from 'lucide-react';
-
-const publicVapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
-
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = '='.repeat((4 - base64String.length % 4) % 4);
-  const base64 = (base64String + padding)
-    .replace(/\-/g, '+')
-    .replace(/_/g, '/');
-
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
+import { Bell, BellOff, Download, Loader2, Send, Smartphone } from 'lucide-react';
+import { useAdminPwa } from '@/hooks/useAdminPwa';
 
 export default function PushConfig() {
-  const [isSubscribed, setIsSubscribed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [swRegistration, setSwRegistration] = useState<ServiceWorkerRegistration | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').then(async reg => {
-        setSwRegistration(reg);
-        const sub = await reg.pushManager.getSubscription();
-
-        if (!sub) {
-          setIsSubscribed(false);
-          setLoading(false);
-          return;
-        }
-
-        const response = await fetch(
-          `/api/push/subscribe?endpoint=${encodeURIComponent(sub.endpoint)}`,
-          { cache: 'no-store' }
-        ).catch(() => null);
-
-        if (response?.ok) {
-          const data = await response.json();
-          setIsSubscribed(Boolean(data?.subscribed));
-        } else {
-          setIsSubscribed(false);
-        }
-
-        setLoading(false);
-      }).catch(err => {
-        console.error('Service Worker registration failed:', err);
-        setLoading(false);
-      });
-    } else {
-      setLoading(false);
-    }
-  }, []);
-
-  const handleSubscribe = async () => {
-    if (!swRegistration) return alert('El Service Worker no está listo todavía. Por favor recargá la página.');
-
-    setLoading(true);
-    try {
-      // Obtener la clave pública VAPID dinámicamente si no vino por env
-      let key = publicVapidKey;
-      if (!key) {
-        const keyRes = await fetch('/api/push/public-key').then(r => r.json()).catch(() => null);
-        if (keyRes?.publicKey) {
-          key = keyRes.publicKey;
-        }
-      }
-
-      if (!key) {
-        alert('No se pudo obtener la clave de notificaciones del servidor.');
-        setLoading(false);
-        return;
-      }
-
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        alert('Debes permitir las notificaciones en tu navegador.');
-        setLoading(false);
-        return;
-      }
-
-      const subscription = await swRegistration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(key)
-      });
-
-      // Save to DB
-      await fetch('/api/push/subscribe', {
-        method: 'POST',
-        body: JSON.stringify({
-          subscription
-        }),
-        headers: { 'Content-Type': 'application/json' }
-      });
-
-      setIsSubscribed(true);
-    } catch (error) {
-      console.error('Error al suscribir:', error);
-      alert('Ocurrió un error al intentar activar las notificaciones.');
-    }
-    setLoading(false);
-  };
-
-  const handleUnsubscribe = async () => {
-    if (!swRegistration) return;
-    setLoading(true);
-    try {
-      const subscription = await swRegistration.pushManager.getSubscription();
-      if (subscription) {
-        // Delete from DB first
-        await fetch('/api/push/unsubscribe', {
-          method: 'POST',
-          body: JSON.stringify({ endpoint: subscription.endpoint }),
-          headers: { 'Content-Type': 'application/json' }
-        });
-        
-        // Unsubscribe locally
-        await subscription.unsubscribe();
-      }
-      setIsSubscribed(false);
-    } catch (error) {
-      console.error('Error al desuscribir:', error);
-      alert('Error al desactivar notificaciones.');
-    }
-    setLoading(false);
-  };
+  const pwa = useAdminPwa();
 
   return (
     <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm bg-card text-card-foreground">
       <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 rounded-t-3xl border-b border-slate-200/60 dark:border-slate-800/60">
-        <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-white font-black text-lg">
-          {isSubscribed ? <Bell className="w-5 h-5 text-[var(--color-primary)]" /> : <BellOff className="w-5 h-5 text-slate-400" />}
-          Notificaciones Push
-        </CardTitle>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-white font-black text-lg">
+            {pwa.isSubscribed ? (
+              <Bell className="w-5 h-5 text-[var(--color-primary)]" />
+            ) : (
+              <BellOff className="w-5 h-5 text-slate-400" />
+            )}
+            App Admin y Notificaciones Push
+          </CardTitle>
+          {pwa.deviceCount > 0 && (
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+              {pwa.deviceCount} {pwa.deviceCount === 1 ? 'dispositivo activo' : 'dispositivos activos'}
+            </span>
+          )}
+        </div>
         <CardDescription className="text-slate-500 dark:text-slate-400 text-xs">
-          Recibe un aviso sonoro e instantáneo en este dispositivo cada vez que alguien reserve un turno.
+          Cada persona del equipo que instale el Panel Admin puede activar alertas instantáneas en su celular o PC.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 pt-4">
-        
+        {pwa.feedback && (
+          <div
+            className={`p-3 rounded-2xl text-xs font-bold border ${
+              pwa.feedback.type === 'ok'
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                : pwa.feedback.type === 'err'
+                ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30'
+            }`}
+          >
+            {pwa.feedback.text}
+          </div>
+        )}
+
+        {/* Instalación PWA */}
+        <div className="flex items-center justify-between gap-3 p-4 border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/60 dark:bg-slate-800/60">
+          <div className="flex items-center gap-3 min-w-0">
+            <Smartphone className="w-5 h-5 text-[var(--color-primary)] shrink-0" />
+            <div className="min-w-0">
+              <p className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                {pwa.isStandalone ? 'App Admin instalada en este equipo' : 'Instalar Panel Admin como App (PWA)'}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {pwa.isStandalone
+                  ? 'Abriendo en modo aplicación independiente.'
+                  : pwa.isIos
+                  ? 'En Safari tocá Compartir → "Añadir a pantalla de inicio".'
+                  : 'Instalala en tu celular o PC con acceso directo al panel.'}
+              </p>
+            </div>
+          </div>
+          {!pwa.isStandalone && pwa.canNativeInstall && (
+            <button
+              type="button"
+              disabled={pwa.actionBusy}
+              onClick={() => void pwa.installApp()}
+              className="px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0 shadow-xs"
+              style={{
+                backgroundColor: 'var(--color-primary)',
+                color: 'var(--color-primary-foreground)',
+              }}
+            >
+              <Download className="w-3.5 h-3.5" />
+              Instalar
+            </button>
+          )}
+        </div>
+
+        {/* Switch de notificaciones */}
         <div className="flex items-center justify-between p-4 border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/60 dark:bg-slate-800/60">
           <div>
-            <p className="font-bold text-xs text-slate-800 dark:text-slate-200">Estado en este dispositivo</p>
+            <p className="font-bold text-xs text-slate-800 dark:text-slate-200">Notificaciones en este dispositivo</p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {loading ? 'Verificando...' : isSubscribed ? 'Recibiendo alertas de nuevos turnos.' : 'Alertas pausadas.'}
+              {pwa.loading
+                ? 'Verificando...'
+                : pwa.isSubscribed
+                ? 'Recibiendo alertas de reservas, turnos liberados y torneos.'
+                : 'Alertas pausadas en este equipo.'}
             </p>
           </div>
-          
+
           <label className="relative inline-flex items-center cursor-pointer">
-            <input 
-              type="checkbox" 
-              className="sr-only peer" 
-              checked={isSubscribed} 
-              disabled={loading}
+            <input
+              type="checkbox"
+              className="sr-only peer"
+              checked={pwa.isSubscribed}
+              disabled={pwa.loading || pwa.actionBusy}
               onChange={(e) => {
-                if (e.target.checked) handleSubscribe();
-                else handleUnsubscribe();
-              }} 
+                if (e.target.checked) void pwa.subscribePush();
+                else void pwa.unsubscribePush();
+              }}
             />
-            <div className={`w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all ${isSubscribed ? 'bg-[var(--color-primary)]' : 'bg-slate-300 dark:bg-slate-700'} ${loading ? 'opacity-50' : ''}`}></div>
+            <div
+              className={`w-11 h-6 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all ${
+                pwa.isSubscribed ? 'bg-[var(--color-primary)]' : 'bg-slate-300 dark:bg-slate-700'
+              } ${pwa.loading || pwa.actionBusy ? 'opacity-50' : ''}`}
+            />
           </label>
         </div>
 
+        {pwa.isSubscribed && (
+          <button
+            type="button"
+            disabled={pwa.testing}
+            onClick={() => void pwa.sendTestPush()}
+            className="w-full py-2.5 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-black flex items-center justify-center gap-2 transition-colors"
+          >
+            {pwa.testing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Send className="w-4 h-4 text-[var(--color-primary)]" />
+            )}
+            Enviar notificación de prueba a este dispositivo
+          </button>
+        )}
+
         <div className="bg-sky-500/10 dark:bg-sky-500/15 text-sky-900 dark:text-sky-200 text-xs p-4 rounded-2xl leading-relaxed border border-sky-500/25">
-          <p className="font-bold mb-1.5 flex items-center gap-1.5 text-sky-800 dark:text-sky-300">💡 Cómo probar las notificaciones:</p>
+          <p className="font-bold mb-1.5 flex items-center gap-1.5 text-sky-800 dark:text-sky-300">
+            💡 Multi-dispositivo para todo el equipo:
+          </p>
           <ol className="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-300 text-[11px]">
-            <li>Activa el interruptor de arriba y acepta el permiso del navegador si te lo pide.</li>
-            <li>Abre otra pestaña o dispositivo simulando ser un cliente y haz una reserva.</li>
-            <li>Asegúrate de que la campanita (Notificaciones) de tu SO no esté en modo &quot;No Molestar&quot;.</li>
-            <li>Deberías recibir la notificación push al instante.</li>
+            <li>Cada encargado o socio puede iniciar sesión en el Panel Admin desde su celular o PC e instalar la app.</li>
+            <li>Al activar el interruptor en su equipo, su dispositivo queda registrado de forma independiente.</li>
+            <li>En iPhone/iPad (Safari), primero agregá el Panel Admin a la pantalla de inicio y luego activá las notificaciones desde el ícono instalado.</li>
           </ol>
         </div>
       </CardContent>

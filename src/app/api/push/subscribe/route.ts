@@ -7,18 +7,23 @@ export async function GET(req: Request) {
     const session = await requireAdmin();
     const endpoint = new URL(req.url).searchParams.get('endpoint');
 
-    if (!endpoint) {
-      return NextResponse.json({ subscribed: false });
-    }
+    const [deviceCount, matched] = await Promise.all([
+      prisma.pushSubscription.count({
+        where: {
+          user: { role: 'ADMIN', isActive: true },
+        },
+      }),
+      endpoint
+        ? prisma.pushSubscription.count({
+            where: {
+              userId: session.userId,
+              endpoint,
+            },
+          })
+        : Promise.resolve(0),
+    ]);
 
-    const count = await prisma.pushSubscription.count({
-      where: {
-        userId: session.userId,
-        endpoint,
-      },
-    });
-
-    return NextResponse.json({ subscribed: count > 0 });
+    return NextResponse.json({ subscribed: matched > 0, deviceCount });
   } catch (error) {
     const status = error instanceof Error && error.message === 'UNAUTHORIZED' ? 401 : 500;
     return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Internal server error' }, { status });
@@ -45,7 +50,11 @@ export async function POST(req: Request) {
       }
     });
 
-    return NextResponse.json({ success: true });
+    const deviceCount = await prisma.pushSubscription.count({
+      where: { user: { role: 'ADMIN', isActive: true } },
+    });
+
+    return NextResponse.json({ success: true, deviceCount });
   } catch (error) {
     console.error('Error saving push subscription:', error);
     const status = error instanceof Error && error.message === 'UNAUTHORIZED' ? 401 : 500;

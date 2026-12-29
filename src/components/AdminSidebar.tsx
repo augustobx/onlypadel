@@ -8,8 +8,11 @@ import { logoutAdmin } from '@/actions/auth';
 import { 
   LayoutDashboard, Calendar, MapPin, CreditCard, Settings, Menu, X, LogOut, 
   Trophy, ClipboardList, CalendarDays, Users, BarChart3, BadgeCheck, ExternalLink,
-  Sparkles, Coffee, DollarSign, FileText, MessageSquare, GraduationCap, Smartphone
+  Sparkles, Coffee, DollarSign, FileText, MessageSquare, GraduationCap, Smartphone,
+  Bell, Download
 } from 'lucide-react';
+import { useAdminPwa } from '@/hooks/useAdminPwa';
+import AdminPwaModal from '@/components/admin-pwa/AdminPwaModal';
 
 interface NavSection {
   title: string;
@@ -75,6 +78,8 @@ export default function AdminSidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const [pwaModalOpen, setPwaModalOpen] = useState(false);
+  const pwa = useAdminPwa();
 
   const closeMenu = () => setIsOpen(false);
 
@@ -203,6 +208,30 @@ export default function AdminSidebar({
 
         {/* Footer Actions */}
         <div className="p-3 border-t border-slate-800/80 bg-slate-900/30 space-y-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              closeMenu();
+              setPwaModalOpen(true);
+            }}
+            className="flex w-full items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              {pwa.canNativeInstall && !pwa.isStandalone ? (
+                <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              ) : (
+                <Bell className={`w-3.5 h-3.5 shrink-0 ${pwa.isSubscribed ? 'text-emerald-400' : 'text-amber-400'}`} />
+              )}
+              <span className="truncate">
+                {pwa.canNativeInstall && !pwa.isStandalone ? 'Instalar App Admin' : 'App y Notificaciones'}
+              </span>
+            </span>
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                pwa.isSubscribed ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+              }`}
+            />
+          </button>
           <Link
             href="/"
             target="_blank"
@@ -224,6 +253,13 @@ export default function AdminSidebar({
           </button>
         </div>
       </aside>
+
+      <AdminPwaModal
+        open={pwaModalOpen}
+        onClose={() => setPwaModalOpen(false)}
+        clubName={clubName}
+        pwa={pwa}
+      />
     </>
   );
 }

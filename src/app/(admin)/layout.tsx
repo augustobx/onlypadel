@@ -1,10 +1,32 @@
+import type { Metadata } from "next";
 import AdminSidebar from "@/components/AdminSidebar";
 import MobileAutoRedirect from "@/components/admin-mobile/MobileAutoRedirect";
 import { getAdminSession } from "@/lib/admin-auth";
+import { getTenantBranding } from "@/lib/branding";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { buildThemeCssVars, getThemeColors } from "@/lib/color";
 import { FEATURE_KEYS, hasTenantFeature } from "@/lib/features";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getTenantBranding();
+  const iconUrl = branding.pwaIconUrl || branding.clubLogo || '/globe_192.png';
+  const title = `${branding.clubName} · Admin`;
+
+  return {
+    title,
+    manifest: '/admin-manifest.webmanifest',
+    icons: {
+      icon: iconUrl,
+      apple: iconUrl,
+    },
+    appleWebApp: {
+      capable: true,
+      title,
+      statusBarStyle: 'black-translucent',
+    },
+  };
+}
 
 export default async function AdminLayout({
   children,

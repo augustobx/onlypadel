@@ -1,35 +1,43 @@
 import webpush from 'web-push';
 import { prisma } from '@/lib/prisma';
+import { resolveTenantContext } from '@/lib/tenant-context';
 
-let cachedVapidKeys: { publicKey: string; privateKey: string; subject: string } | null = null;
+export type VapidKeys = { publicKey: string; privateKey: string; subject: string };
+
+const cachedVapidKeysByTenant = new Map<string, VapidKeys>();
 
 /**
- * Obtiene las llaves VAPID del entorno o de la base de datos (tabla Setting).
- * Si no existen en ningún lado, las genera automáticamente con webpush y las persiste en la base de datos
+ * Obtiene las llaves VAPID del entorno o de la base de datos (tabla Setting, por tenant).
+ * Si no existen, las genera automáticamente con webpush y las persiste por tenant
  * para que funcionen de inmediato en cualquier dispositivo sin requerir configuración manual.
  */
-export async function getOrGenerateVapidKeys(): Promise<{ publicKey: string; privateKey: string; subject: string }> {
-  if (cachedVapidKeys) {
-    return cachedVapidKeys;
-  }
-
-  const envPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const envPrivate = process.env.VAPID_PRIVATE_KEY;
+export async function getOrGenerateVapidKeys(): Promise<VapidKeys> {
   const subject = process.env.NEXT_PUBLIC_VAPID_SUBJECT || 'mailto:admin@onlypadel.nanoapps.ar';
+  const envPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  const envPrivate = process.env.VAPID_PRIVATE_KEY?.trim();
 
-  if (envPublic && envPrivate && envPublic.trim() !== '' && envPrivate.trim() !== '') {
-    cachedVapidKeys = {
-      publicKey: envPublic.trim(),
-      privateKey: envPrivate.trim(),
-      subject,
-    };
+  if (envPublic && envPrivate) {
+    const keys: VapidKeys = { publicKey: envPublic, privateKey: envPrivate, subject };
     try {
-      webpush.setVapidDetails(subject, cachedVapidKeys.publicKey, cachedVapidKeys.privateKey);
+      webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
     } catch {}
-    return cachedVapidKeys;
+    return keys;
   }
 
-  // Buscar en la tabla Setting
+  let cacheKey = 'default';
+  try {
+    const tenant = await resolveTenantContext();
+    cacheKey = tenant.id;
+  } catch {
+    cacheKey = 'default';
+  }
+
+  const cached = cachedVapidKeysByTenant.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  // Buscar en la tabla Setting (filtrada automáticamente por tenant)
   try {
     const settings = await prisma.setting.findMany({
       where: {
@@ -40,21 +48,21 @@ export async function getOrGenerateVapidKeys(): Promise<{ publicKey: string; pri
     const map = Object.fromEntries(settings.map((s) => [s.key, s.value]));
 
     if (map['vapid_public_key'] && map['vapid_private_key']) {
-      cachedVapidKeys = {
+      const keys: VapidKeys = {
         publicKey: map['vapid_public_key'],
         privateKey: map['vapid_private_key'],
         subject,
       };
+      cachedVapidKeysByTenant.set(cacheKey, keys);
       try {
-        webpush.setVapidDetails(subject, cachedVapidKeys.publicKey, cachedVapidKeys.privateKey);
+        webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
       } catch {}
-      return cachedVapidKeys;
+      return keys;
     }
 
-    // Si no existen en DB, generamos un par VAPID estándar nuevo
+    // Si no existen en DB para este tenant, generamos un par VAPID estándar nuevo
     const newKeys = webpush.generateVAPIDKeys();
-    
-    // Guardar en Setting de forma persistente
+
     await prisma.setting.createMany({
       data: [
         { key: 'vapid_public_key', value: newKeys.publicKey },
@@ -62,27 +70,28 @@ export async function getOrGenerateVapidKeys(): Promise<{ publicKey: string; pri
       ],
     }).catch(() => {});
 
-    cachedVapidKeys = {
+    const keys: VapidKeys = {
       publicKey: newKeys.publicKey,
       privateKey: newKeys.privateKey,
       subject,
     };
+    cachedVapidKeysByTenant.set(cacheKey, keys);
 
     try {
-      webpush.setVapidDetails(subject, cachedVapidKeys.publicKey, cachedVapidKeys.privateKey);
+      webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
     } catch {}
 
-    return cachedVapidKeys;
+    return keys;
   } catch (error) {
     console.error('Error obteniendo o generando llaves VAPID:', error);
-    // Fallback en memoria si la BD no respondiera
     const fallbackKeys = webpush.generateVAPIDKeys();
-    cachedVapidKeys = {
+    const keys: VapidKeys = {
       publicKey: fallbackKeys.publicKey,
       privateKey: fallbackKeys.privateKey,
       subject,
     };
-    return cachedVapidKeys;
+    cachedVapidKeysByTenant.set(cacheKey, keys);
+    return keys;
   }
 }
 

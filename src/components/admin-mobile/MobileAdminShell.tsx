@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -11,8 +12,14 @@ import {
   LayoutGrid,
   Monitor,
   LogOut,
+  Bell,
+  BellOff,
+  Download,
+  X,
 } from 'lucide-react';
 import { logoutAdmin } from '@/actions/auth';
+import { useAdminPwa } from '@/hooks/useAdminPwa';
+import AdminPwaModal from '@/components/admin-pwa/AdminPwaModal';
 
 interface MobileAdminShellProps {
   children: React.ReactNode;
@@ -31,6 +38,26 @@ export default function MobileAdminShell({
 }: MobileAdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const pwa = useAdminPwa();
+  const [pwaModalOpen, setPwaModalOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw = window.localStorage.getItem('onlypadel_admin_pwa_banner_dismissed');
+    const dismissedAt = raw ? Number(raw) : 0;
+    const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+    setBannerDismissed(Boolean(dismissedAt && Date.now() - dismissedAt < threeDaysMs));
+  }, []);
+
+  const dismissBanner = () => {
+    setBannerDismissed(true);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('onlypadel_admin_pwa_banner_dismissed', String(Date.now()));
+    }
+  };
+
+  const showQuickBanner = !pwa.loading && !bannerDismissed && (!pwa.isStandalone || !pwa.isSubscribed);
 
   const hasLogo = /^(https?:\/\/|\/|data:image\/)/i.test(clubLogo || '');
   const hasTournaments = enabledFeatures.includes('tournaments');
@@ -95,6 +122,24 @@ export default function MobileAdminShell({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => setPwaModalOpen(true)}
+              className="relative p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
+              title={pwa.isSubscribed ? 'App Admin y notificaciones activas' : 'Instalar App y activar notificaciones'}
+              aria-label="App Admin y notificaciones"
+            >
+              {pwa.isSubscribed ? (
+                <Bell className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <BellOff className="w-4 h-4 text-amber-400" />
+              )}
+              <span
+                className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
+                  pwa.isSubscribed ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                }`}
+              />
+            </button>
+            <button
+              type="button"
               onClick={handleSwitchDesktop}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 transition-colors"
               title="Cambiar a versión escritorio"
@@ -114,10 +159,67 @@ export default function MobileAdminShell({
           </div>
         </header>
 
+        {/* BANNER INTELIGENTE INSTALAR PWA + NOTIFICACIONES */}
+        {showQuickBanner && (
+          <div className="mx-3.5 mt-3 p-3 rounded-2xl bg-slate-900 text-white border border-slate-800 flex items-center justify-between gap-2.5 shadow-md">
+            <button
+              type="button"
+              onClick={() => setPwaModalOpen(true)}
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+            >
+              <span
+                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--color-primary)',
+                  color: 'var(--color-primary-foreground)',
+                }}
+              >
+                {!pwa.isStandalone ? <Download className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="text-xs font-black truncate">
+                  {!pwa.isStandalone ? 'Instalá la App Admin' : 'Activá las notificaciones'}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  {!pwa.isStandalone
+                    ? 'Acceso directo + alertas de reservas en tu celular'
+                    : 'Recibí avisos al instante en este dispositivo'}
+                </p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPwaModalOpen(true)}
+              className="px-2.5 py-1.5 rounded-xl text-[11px] font-black shrink-0"
+              style={{
+                backgroundColor: 'var(--color-primary)',
+                color: 'var(--color-primary-foreground)',
+              }}
+            >
+              Configurar
+            </button>
+            <button
+              type="button"
+              onClick={dismissBanner}
+              className="p-1 text-slate-400 hover:text-white shrink-0"
+              aria-label="Ocultar aviso"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* CONTENIDO PRINCIPAL */}
         <main className="flex-1 pb-24 px-3.5 pt-3.5">
           {children}
         </main>
+
+        <AdminPwaModal
+          open={pwaModalOpen}
+          onClose={() => setPwaModalOpen(false)}
+          clubName={clubName}
+          pwa={pwa}
+        />
 
         {/* BOTTOM NAVIGATION BAR FIJA */}
         <nav

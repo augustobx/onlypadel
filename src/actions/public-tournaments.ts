@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { validatePairCategory } from '@/lib/tournaments/category-rules';
+import { sendAdminPushNotification } from '@/lib/push';
 
 const registrationSchema = z.object({
   teamId: z.string().optional().nullable().or(z.literal('')),
@@ -427,6 +428,15 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
     revalidatePath(`/admin/torneos/${tournamentId}`);
     revalidatePath('/admin/m/torneos', 'layout');
     revalidatePath('/tv');
+
+    // Notificar a los dispositivos admin suscritos cuando un jugador se inscribe
+    if (!isAdmin) {
+      void sendAdminPushNotification(
+        `🏆 Nueva pareja en ${tournament.name}`,
+        `${data.player1Name} / ${data.player2Name} se inscribieron en ${category.name}.`,
+        `/admin/torneos/${tournamentId}`
+      );
+    }
 
     return { success: true, teamId };
   } catch (error: any) {

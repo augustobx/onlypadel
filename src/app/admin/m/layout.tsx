@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getAdminSession } from '@/lib/admin-auth';
 import { getTenantBranding } from '@/lib/branding';
@@ -6,6 +7,26 @@ import { FEATURE_KEYS, hasTenantFeature } from '@/lib/features';
 import MobileAdminShell from '@/components/admin-mobile/MobileAdminShell';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getTenantBranding();
+  const iconUrl = branding.pwaIconUrl || branding.clubLogo || '/globe_192.png';
+  const title = `${branding.clubName} · Admin`;
+
+  return {
+    title,
+    manifest: '/admin-manifest.webmanifest',
+    icons: {
+      icon: iconUrl,
+      apple: iconUrl,
+    },
+    appleWebApp: {
+      capable: true,
+      title,
+      statusBarStyle: 'black-translucent',
+    },
+  };
+}
 
 export default async function MobileAdminLayout({
   children,

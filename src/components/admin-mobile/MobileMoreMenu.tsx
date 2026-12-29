@@ -1,13 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   DollarSign, FileText, GraduationCap, Repeat, MapPin, Users,
   CreditCard, BarChart3, BadgeCheck, Settings, MessageSquare,
-  ExternalLink, Monitor, LogOut, ClipboardList
+  ExternalLink, Monitor, LogOut, ClipboardList, Bell, Download, CheckCircle2
 } from 'lucide-react';
 import { logoutAdmin } from '@/actions/auth';
+import { useAdminPwa } from '@/hooks/useAdminPwa';
+import AdminPwaModal from '@/components/admin-pwa/AdminPwaModal';
 
 interface MobileMoreMenuProps {
   stats: {
@@ -21,6 +24,8 @@ interface MobileMoreMenuProps {
 
 export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMenuProps) {
   const router = useRouter();
+  const pwa = useAdminPwa();
+  const [pwaModalOpen, setPwaModalOpen] = useState(false);
 
   const shortcuts = [
     { href: '/admin/caja', label: 'Caja Diaria', icon: DollarSign, color: 'text-emerald-500 bg-emerald-500/10', feature: 'reservations' },
@@ -69,6 +74,42 @@ export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMen
           </div>
         </div>
       </div>
+
+      {/* Tarjeta App Admin Instalable + Notificaciones */}
+      <button
+        type="button"
+        onClick={() => setPwaModalOpen(true)}
+        className="w-full p-4 rounded-3xl bg-card border border-border flex items-center justify-between gap-3 text-left shadow-xs active:scale-[0.99] transition-transform"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+              pwa.isSubscribed
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+            }`}
+          >
+            {pwa.isStandalone ? <Bell className="w-5 h-5" /> : <Download className="w-5 h-5" />}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-black truncate">App Admin y Notificaciones</p>
+            <p className="text-[11px] text-muted-foreground truncate">
+              {pwa.isSubscribed
+                ? `Alertas activas${pwa.deviceCount > 0 ? ` · ${pwa.deviceCount} equipo(s)` : ''}`
+                : 'Instalá la app y activá avisos en este celular'}
+            </p>
+          </div>
+        </div>
+        <span
+          className={`px-2.5 py-1 rounded-full text-[10px] font-black shrink-0 inline-flex items-center gap-1 ${
+            pwa.isSubscribed
+              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              : 'bg-[var(--color-primary)] text-[var(--color-primary-foreground)]'
+          }`}
+        >
+          {pwa.isSubscribed ? <><CheckCircle2 className="w-3 h-3" /> Activa</> : 'Configurar'}
+        </span>
+      </button>
 
       {/* Grilla de accesos */}
       <div className="grid grid-cols-3 gap-2.5">
@@ -119,6 +160,13 @@ export default function MobileMoreMenu({ stats, enabledFeatures }: MobileMoreMen
           <LogOut className="w-4 h-4" />
         </button>
       </div>
+
+      <AdminPwaModal
+        open={pwaModalOpen}
+        onClose={() => setPwaModalOpen(false)}
+        clubName="Panel Admin"
+        pwa={pwa}
+      />
     </div>
   );
 }

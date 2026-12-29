@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onlypadel-static-v1';
+const CACHE_NAME = 'onlypadel-static-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/globe_192.png', '/globe_512.png'];
 
@@ -51,23 +51,42 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data.json();
   } catch {
-    data = { title: 'OnlyPadel', body: event.data.text(), url: '/admin/dashboard' };
+    data = { title: 'OnlyPadel Admin', body: event.data.text(), url: '/admin/dashboard' };
   }
 
-  event.waitUntil(self.registration.showNotification(data.title || 'OnlyPadel', {
-    body: data.body || '',
-    icon: '/globe_192.png',
-    badge: '/globe_192.png',
-    vibrate: [200, 100, 200],
-    data: { url: data.url || '/admin/dashboard' },
-  }));
+  const icon = data.icon || '/globe_192.png';
+  const badge = data.badge || '/globe_192.png';
+
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'OnlyPadel Admin', {
+      body: data.body || '',
+      icon,
+      badge,
+      tag: data.tag || `onlypadel-${Date.now()}`,
+      renotify: true,
+      vibrate: [200, 100, 200],
+      data: { url: data.url || '/admin/dashboard' },
+    })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = new URL(event.notification.data?.url || '/', self.location.origin).href;
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-    const existing = clients.find((client) => client.url === targetUrl);
-    return existing ? existing.focus() : self.clients.openWindow(targetUrl);
-  }));
+  const targetUrl = new URL(event.notification.data?.url || '/admin/dashboard', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const exact = clients.find((client) => client.url === targetUrl);
+      if (exact && 'focus' in exact) return exact.focus();
+
+      const sameOriginAdmin = clients.find((client) => client.url.startsWith(`${self.location.origin}/admin`));
+      if (sameOriginAdmin && 'focus' in sameOriginAdmin) {
+        if ('navigate' in sameOriginAdmin) {
+          return sameOriginAdmin.navigate(targetUrl).then((c) => (c ? c.focus() : sameOriginAdmin.focus()));
+        }
+        return sameOriginAdmin.focus();
+      }
+
+      return self.clients.openWindow(targetUrl);
+    })
+  );
 });
