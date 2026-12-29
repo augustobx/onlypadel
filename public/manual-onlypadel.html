@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual de Usuario y Guía Completa · OnlyPadel</title>
+  <meta name="description" content="Manual oficial de usuario y catálogo completo de funcionalidades del sistema OnlyPadel, de punta a punta." />
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-soft: #0e1526;
+      --card: #121a2e;
+      --card-hover: #17213b;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #10b981;
+      --primary-soft: rgba(16, 185, 129, 0.14);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --pink: #ec4899;
+      --pink-soft: rgba(236, 72, 153, 0.14);
+      --violet: #a855f7;
+      --violet-soft: rgba(168, 85, 247, 0.14);
+      --shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.65);
+      --radius: 20px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-soft: #eef2f7;
+      --card: #ffffff;
+      --card-hover: #f8fafc;
+      --border: rgba(15, 23, 42, 0.1);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #059669;
+      --primary-soft: rgba(5, 150, 105, 0.12);
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --pink: #db2777;
+      --pink-soft: rgba(219, 39, 119, 0.12);
+      --violet: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.12);
+      --shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      color: #fff;
+      font-weight: 900;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 20px -6px rgba(16, 185, 129, 0.5);
+    }
+
+    .brand-text strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-text span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 200px;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      max-width: 340px;
+      min-width: 140px;
+    }
+
+    .search-wrap input {
+      width: 100%;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 0 12px 0 34px;
+      font-size: 13px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-wrap input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    .btn {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: transform 0.15s, background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover { background: var(--card-hover); border-color: var(--primary); }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: transparent;
+    }
+    .btn-primary:hover { background: var(--primary); opacity: 0.92; }
+
+    /* QUICK NAV STRIP (MOBILE & DESKTOP) */
+    .quick-nav {
+      border-top: 1px solid var(--border);
+      background: var(--bg-soft);
+    }
+
+    .quick-nav-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 8px 16px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .quick-nav-inner::-webkit-scrollbar { display: none; }
+
+    .nav-pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .nav-pill:hover, .nav-pill.active {
+      color: #fff;
+      background: var(--primary);
+      border-color: transparent;
+    }
+
+    /* LAYOUT */
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 16px 72px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+
+    @media (min-width: 1024px) {
+      .shell {
+        grid-template-columns: 260px minmax(0, 1fr);
+        align-items: start;
+        padding: 32px 24px 88px;
+      }
+    }
+
+    /* DESKTOP TOC SIDEBAR */
+    .toc {
+      display: none;
+    }
+
+    @media (min-width: 1024px) {
+      .toc {
+        display: block;
+        position: sticky;
+        top: 124px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px;
+        max-height: calc(100vh - 146px);
+        overflow-y: auto;
+      }
+    }
+
+    .toc-title {
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .toc-group { margin-bottom: 14px; }
+    .toc-group-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--primary);
+      margin: 10px 0 6px;
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 10px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc a:hover { background: var(--primary-soft); color: var(--text); }
+
+    /* MAIN CONTENT */
+    main { min-width: 0; display: flex; flex-direction: column; gap: 36px; }
+
+    /* HERO */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      padding: 28px 22px;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(600px circle at 92% 10%, rgba(16, 185, 129, 0.22), transparent 55%),
+        radial-gradient(520px circle at 8% 95%, rgba(56, 189, 248, 0.18), transparent 55%),
+        var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    @media (min-width: 768px) {
+      .hero { padding: 40px 38px; }
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 14px;
+    }
+
+    .hero h1 {
+      font-size: clamp(26px, 4.5vw, 42px);
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-bottom: 12px;
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: clamp(14px, 1.8vw, 16px);
+      max-width: 760px;
+      margin-bottom: 22px;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .hero-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    .stat {
+      background: color-mix(in srgb, var(--bg) 55%, transparent);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+    .stat strong { display: block; font-size: 20px; font-weight: 900; color: var(--primary); }
+    .stat span { font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
+
+    /* SECTION HEADINGS */
+    .section { scroll-margin-top: 126px; display: flex; flex-direction: column; gap: 16px; }
+
+    .section-head {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-kicker {
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--primary);
+    }
+
+    .section-head h2 {
+      font-size: clamp(21px, 3vw, 28px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .section-head p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* CARDS & GRIDS */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 720px) {
+      .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 680px) {
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1140px) {
+      .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s, transform 0.15s;
+    }
+    .card:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .ic-green { background: var(--primary-soft); color: var(--primary); }
+    .ic-blue { background: var(--accent-soft); color: var(--accent); }
+    .ic-amber { background: var(--amber-soft); color: var(--amber); }
+    .ic-pink { background: var(--pink-soft); color: var(--pink); }
+    .ic-violet { background: var(--violet-soft); color: var(--violet); }
+
+    .card h3 {
+      font-size: 16px;
+      font-weight: 850;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+
+    .card p { font-size: 13.5px; color: var(--text-muted); }
+
+    .feature-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .feature-list li {
+      font-size: 13px;
+      color: var(--text);
+      padding-left: 18px;
+      position: relative;
+    }
+    .feature-list li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: var(--primary);
+      font-weight: 900;
+    }
+
+    /* STEP CARDS */
+    .guide-block {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .guide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .guide-header h3 {
+      font-size: 17px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .steps {
+      list-style: none;
+      counter-reset: step;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .steps li {
+      counter-increment: step;
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+
+    .steps li::before {
+      content: counter(step);
+      width: 26px;
+      height: 26px;
+      border-radius: 9px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 900;
+      font-size: 12px;
+      display: grid;
+      place-items: center;
+      margin-top: 1px;
+    }
+
+    .tip {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .tip strong { color: var(--accent); }
+
+    .warn {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--amber-soft);
+      border: 1px solid color-mix(in srgb, var(--amber) 32%, transparent);
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .warn strong { color: var(--amber); }
+
+    /* TABLE */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 580px;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      background: var(--bg-soft);
+      font-weight: 900;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      color: var(--primary);
+    }
+
+    /* FAQ ACCORDION */
+    details.faq {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+    }
+    details.faq summary {
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 14px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    details.faq summary::-webkit-details-marker { display: none; }
+    details.faq summary::after {
+      content: "+";
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+    details.faq[open] summary::after { content: "−"; }
+    details.faq p {
+      margin-top: 10px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .hidden-by-search { display: none !important; }
+
+    .no-results {
+      display: none;
+      text-align: center;
+      padding: 32px 16px;
+      border-radius: var(--radius);
+      border: 1px dashed var(--border);
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    footer {
+      margin-top: 24px;
+      padding: 24px 0 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    @media print {
+      .topbar, .toc, .no-print { display: none !important; }
+      .shell { display: block; padding: 0; }
+      body { background: #fff; color: #000; }
+      .card, .guide-block, details.faq { break-inside: avoid; border: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- HEADER FIJO -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#inicio" class="brand">
+        <div class="brand-icon">🎾</div>
+        <div class="brand-text">
+          <strong>OnlyPadel · Manual Oficial</strong>
+          <span>Guía de usuario y catálogo completo del sistema</span>
+        </div>
+      </a>
+
+      <div class="top-actions">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input id="searchInput" type="search" placeholder="Buscar: torneos, cantina, IG, push..." aria-label="Buscar en el manual" />
+        </div>
+        <button id="themeToggle" class="btn" type="button" title="Cambiar tema claro/oscuro">☀️ Claro</button>
+        <button id="backBtn" class="btn btn-primary" type="button">← Volver</button>
+      </div>
+    </div>
+
+    <nav class="quick-nav" aria-label="Navegación rápida">
+      <div class="quick-nav-inner">
+        <a class="nav-pill" href="#catalogo">Todo lo que incluye</a>
+        <a class="nav-pill" href="#apps">Las 4 Apps</a>
+        <a class="nav-pill" href="#manual-admin">Manual Admin</a>
+        <a class="nav-pill" href="#manual-torneos">Torneos</a>
+        <a class="nav-pill" href="#manual-ig">Placas Instagram</a>
+        <a class="nav-pill" href="#manual-pwa">PWA y Push</a>
+        <a class="nav-pill" href="#manual-jugadores">Manual Jugadores</a>
+        <a class="nav-pill" href="#faq">Preguntas Frecuentes</a>
+      </div>
+    </nav>
+  </header>
+
+  <div class="shell">
+    <!-- ÍNDICE LATERAL (ESCRITORIO) -->
+    <aside class="toc" aria-label="Índice del manual">
+      <div class="toc-title">Contenido</div>
+
+      <div class="toc-group">
+        <div class="toc-group-label">Visión General</div>
+        <a href="#inicio">Introducción a OnlyPadel</a>
+        <a href="#catalogo">Catálogo completo (10 áreas)</a>
+        <a href="#apps">Ecosistema de Apps y Rutas</a>
+      </div>
+
+      <div class="toc-group">
+        <div class="toc-group-label">Guía Administradores</div>
+        <a href="#manual-admin">1. Configuración y Marca Blanca</a>
+        <a href="#admin-operacion">2. Reservas, Abonos y Móvil</a>
+        <a href="#admin-finanzas">3. Caja, Cantina POS y Ctas. Ctes.</a>
+        <a href="#manual-torneos">4. Módulo de Torneos y Modo TV</a>
+        <a href="#manual-ig">5. Publicador IG y WhatsApp</a>
+        <a href="#manual-pwa">6. App Admin Instalable y Push</a>
+        <a href="#admin-comunidad">7. Rankings, Clases y Comunidad</a>
+      </div>
+
+      <div class="toc-group">
+        <div class="toc-group-label">Guía Jugadores</div>
+        <a href="#manual-jugadores">Cómo usar la App del Club</a>
+        <a href="#jugadores-torneos">Inscripción a Torneos y Comunidad</a>
+      </div>
+
+      <div class="toc-group">
+        <div class="toc-group-label">Soporte</div>
+        <a href="#faq">Preguntas Frecuentes (FAQ)</a>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main>
+      <!-- HERO -->
+      <section id="inicio" class="hero searchable">
+        <div class="hero-badge">⚡ Plataforma SaaS Integral para Clubes de Pádel</div>
+        <h1>Manual de Usuario y Todo lo que Incluye OnlyPadel</h1>
+        <p>
+          <strong>OnlyPadel</strong> digitaliza el 100% de la operación de tu club de pádel en una sola plataforma <strong>100% personalizable (marca blanca)</strong>: reservas online 24/7, cobros con Mercado Pago, panel de administración de escritorio y exclusivo para celulares, cantina POS, caja diaria, cuentas corrientes, torneos profesionales con modo TV, rankings, clases, comunidad y generador automático de placas de turnos libres para Instagram.
+        </p>
+        <div class="hero-stats">
+          <div class="stat"><strong>4 Apps</strong><span>Jugadores, Admin PC, Admin Móvil y TV</span></div>
+          <div class="stat"><strong>10+ Módulos</strong><span>Operación, Finanzas, Torneos y Social</span></div>
+          <div class="stat"><strong>100% Marca Blanca</strong><span>Logo, colores, fondos y dominios propios</span></div>
+          <div class="stat"><strong>2 PWAs + Push</strong><span>App Clientes y App Admin independientes</span></div>
+        </div>
+      </section>
+
+      <div id="noResults" class="no-results">
+        No se encontraron secciones que coincidan con tu búsqueda. Probá con otra palabra clave (ej: "torneos", "cantina", "push", "abonos", "instagram").
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- SECCIÓN 1: CATÁLOGO COMPLETO DEL SISTEMA              -->
+      <!-- ===================================================== -->
+      <section id="catalogo" class="section">
+        <div class="section-head">
+          <span class="section-kicker">Catálogo de Punta a Punta</span>
+          <h2>Todo lo que tiene el sistema OnlyPadel</h2>
+          <p>Resumen completo de cada módulo y herramienta disponible dentro de la plataforma.</p>
+        </div>
+
+        <div class="grid-2">
+          <!-- 1 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-green">📅</div>
+              <div>
+                <h3>1. Reservas Online 24/7 y Calendario</h3>
+                <p>Agenda en tiempo real sin superposiciones ni doble reserva.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li>Turnos online por cancha con horarios y duración configurables por día.</li>
+              <li>Vista operativa por <strong>Día, Semana y Mes</strong> con colores por estado.</li>
+              <li><strong>Abonos Fijos recurrentes</strong> con liberación puntual por fecha sin perder la serie.</li>
+              <li><strong>Bloqueos de cancha</strong> por mantenimiento, lluvia o eventos privados.</li>
+              <li>Seña opcional obligatoria o libre con <strong>Mercado Pago</strong> y liberación automática si no paga.</li>
+              <li>Confirmaciones y avisos por WhatsApp, Email y Push.</li>
+            </ul>
+          </article>
+
+          <!-- 2 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-blue">📱</div>
+              <div>
+                <h3>2. App de Jugadores (PWA Instalable)</h3>
+                <p>Experiencia fluida tipo app nativa para los clientes del club.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li><strong>2 estilos visuales seleccionables</strong>: <em>Clásico Original</em> y <em>Pro Sport 2026</em> (con barra flotante inferior).</li>
+              <li>Inicio de sesión rápido con contraseña o <strong>biometría (Huella / FaceID · Passkeys)</strong>.</li>
+              <li>Sección <strong>Mis Turnos</strong> para consultar, cancelar o liberar abonos fijos.</li>
+              <li>Visualización de <strong>Cuenta Corriente</strong>, historial, categoría oficial y perfil editable.</li>
+              <li>Notificaciones Push personalizadas para jugadores y tablón de anuncios del club.</li>
+            </ul>
+          </article>
+
+          <!-- 3 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-violet">🎛️</div>
+              <div>
+                <h3>3. Panel Admin PC + Panel Exclusivo Móvil</h3>
+                <p>Control total desde la computadora o en 1 mano desde el celular.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li><strong>Panel Móvil dedicado (<code>/admin/m</code>)</strong>: Turnos Dados/Libres, reservar en 2 toques, Calendario mensual, Cantina POS y Torneos en vivo.</li>
+              <li><strong>PWA Admin Independiente</strong>: se instala aparte de la app de clientes sin pisar accesos.</li>
+              <li><strong>Notificaciones Push multi-dispositivo</strong>: cada encargado o dueño activa alertas en su propio celular o PC con botón de prueba.</li>
+              <li>Cambio instantáneo entre vista Móvil y vista Escritorio completa.</li>
+            </ul>
+          </article>
+
+          <!-- 4 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-amber">💰</div>
+              <div>
+                <h3>4. Caja Diaria, Cantina POS y Finanzas</h3>
+                <p>Control económico completo del club en el mismo lugar.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li><strong>Caja Diaria y Arqueo</strong>: ingresos por turnos, cantina, cobros parciales/totales y desglose por medio de pago (Efectivo, Transferencia, Tarjeta, Mercado Pago).</li>
+              <li><strong>Cantina / Punto de Venta (POS)</strong>: catálogo de productos, control de stock, venta rápida y carga de consumos directo al turno o a cuenta corriente.</li>
+              <li><strong>Cuentas Corrientes de Socios</strong>: saldos deudores/a favor, pagos parciales y resumen de movimientos.</li>
+              <li><strong>Gastos Operativos</strong>: registro categorizado para balance real del club.</li>
+            </ul>
+          </article>
+
+          <!-- 5 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-amber">🏆</div>
+              <div>
+                <h3>5. Módulo de Torneos y Pantalla TV</h3>
+                <p>Organización profesional de torneos de principio a fin.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li><strong>Asistente Inteligente en 4 pasos</strong>: crea torneo, categoría, zonas, plazas y fixture continuo en canchas automáticamente.</li>
+              <li>Modalidades <strong>Categoría Única (1ra–8va)</strong> con control de nivel, <strong>Torneo por Suma</strong> (ej. Suma 15) y <strong>Libre / Abierta</strong>.</li>
+              <li><strong>Privacidad de Zonas</strong>: los jugadores eligen horarios sin ver rivales hasta que el admin presiona "Publicar Zonas".</li>
+              <li><strong>Mesa de Control</strong>: carga rápida de sets con espejado automático, modal de <strong>Tiebreak</strong>, detección y resolución de empates en zonas.</li>
+              <li><strong>Llaves eliminatorias inteligentes</strong>: 1° de zona reciben BYE en mitades opuestas sin revanchas en R1, propagación automática y auto-programación sin colisiones.</li>
+              <li><strong>Cuadro de Campeones</strong> compartible y <strong>Modo TV (<code>/tv</code>)</strong> con rotación automática en vivo.</li>
+            </ul>
+          </article>
+
+          <!-- 6 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-pink">📸</div>
+              <div>
+                <h3>6. Publicador de Turnos Libres (IG / WSP)</h3>
+                <p>Marketing diario automático para llenar las canchas vacías.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li>Genera imágenes <strong>PNG HD</strong> reales en formato <strong>Instagram Story / Estado WhatsApp (1080×1920)</strong> y <strong>Post Feed (1080×1350)</strong>.</li>
+              <li>Respeta márgenes seguros de Stories para colocar el sticker de link directo.</li>
+              <li><strong>3 plantillas visuales</strong> con logo, colores, fondo desenfocado, <code>@instagram</code> y dirección del club.</li>
+              <li>Filtros por fecha, franja horaria (Mañana/Tarde/Noche), canchas, agrupación por cancha u horario, promo editable y precio opcional.</li>
+              <li><strong>Compartir en 1 toque</strong> desde el celular + descarga PNG + texto formateado copiable.</li>
+            </ul>
+          </article>
+
+          <!-- 7 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-blue">📊</div>
+              <div>
+                <h3>7. Rankings y Categorías de Jugadores</h3>
+                <p>Competitividad y orden en el padrón oficial del club.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li>Tablas de <strong>Rankings</strong> por categoría con puntos, partidos ganados y posiciones manuales u automáticas.</li>
+              <li><strong>Padrón oficial de Categorías (1ra a 8va)</strong> visible públicamente y vinculado a la validación de torneos y partidos abiertos.</li>
+              <li>Administración de socios/usuarios con historial de turnos, saldo, categoría y estado activo.</li>
+            </ul>
+          </article>
+
+          <!-- 8 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-green">🎓</div>
+              <div>
+                <h3>8. Clases &amp; Escuela de Pádel</h3>
+                <p>Gestión de academias, entrenamientos y cupos.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li>Alta de clases grupales o individuales con profesor, días, horarios, cancha y cupo máximo.</li>
+              <li><strong>Mapa semanal de clases</strong> integrado automáticamente con el calendario (bloquea la cancha para evitar superposiciones).</li>
+              <li>Planes de clases, inscripción de alumnos y control de asistencia/cupos disponibles.</li>
+            </ul>
+          </article>
+
+          <!-- 9 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-violet">🤝</div>
+              <div>
+                <h3>9. Comunidad, "Falta 1" y Chat</h3>
+                <p>Red social privada del club para aumentar la ocupación.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li><strong>Partidos Abiertos ("Falta 1")</strong>: los jugadores arman partidos indicando categoría y lugares libres para completar la cancha.</li>
+              <li><strong>Muro social del club</strong> con publicaciones, me gusta y comentarios moderables.</li>
+              <li><strong>Chat interno</strong> con notificaciones y contador de mensajes sin leer en la barra superior.</li>
+              <li>Perfiles públicos de jugadores con categoría y actividad.</li>
+            </ul>
+          </article>
+
+          <!-- 10 -->
+          <article class="card searchable">
+            <div class="card-top">
+              <div class="icon-box ic-pink">🎨</div>
+              <div>
+                <h3>10. Personalización Total White-Label</h3>
+                <p>Cada club luce como su propia aplicación exclusiva.</p>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li>Subida directa de <strong>Logo (claro/oscuro)</strong>, ícono PWA, fondo global de la app con <strong>desenfoque (blur) y opacidad</strong> ajustables.</li>
+              <li><strong>Splash Screen</strong> en 3 modos: Logo limpio, Fondo desenfocado + Logo, o Imagen completa.</li>
+              <li><strong>Login personalizable</strong>: estilo espacial NanoLabs o fondo desenfocado con el logo del club.</li>
+              <li>Colores primario/secundario, tema claro/oscuro, textos, SEO, firma WhatsApp, correos SMTP/Resend y encendido/apagado granular de módulos.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- ECOSISTEMA DE APPS Y RUTAS                            -->
+      <!-- ===================================================== -->
+      <section id="apps" class="section searchable">
+        <div class="section-head">
+          <span class="section-kicker">Mapa del Ecosistema</span>
+          <h2>Las 4 interfaces de OnlyPadel y sus accesos</h2>
+          <p>Todo funciona sobre el mismo dominio del club, con permisos y PWAs separadas.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aplicación</th>
+                <th>Ruta principal</th>
+                <th>Quién la usa</th>
+                <th>Instalable como PWA</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>App de Clientes / Jugadores</strong></td>
+                <td><code>/</code> · <code>/reservas</code> · <code>/torneos</code></td>
+                <td>Socios y jugadores del club</td>
+                <td>Sí (Manifest propio en <code>/</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>Panel Admin Móvil</strong></td>
+                <td><code>/admin/m</code></td>
+                <td>Dueños y encargados desde el celular</td>
+                <td>Sí (App Admin aislada en <code>/admin/</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>Panel Admin Escritorio</strong></td>
+                <td><code>/admin/dashboard</code></td>
+                <td>Recepción y administración desde PC/tablet</td>
+                <td>Sí (App Admin en escritorio + Push)</td>
+              </tr>
+              <tr>
+                <td><strong>Pantalla TV de Torneos</strong></td>
+                <td><code>/tv</code></td>
+                <td>Televisores del club / bar / quincho</td>
+                <td>Pantalla completa con auto-rotación cada 12s</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- MANUAL DE ADMINISTRADOR                               -->
+      <!-- ===================================================== -->
+      <section id="manual-admin" class="section">
+        <div class="section-head">
+          <span class="section-kicker">Manual de Usuario · Administradores</span>
+          <h2>Guía paso a paso para operar tu club</h2>
+          <p>Seguí estas guías para configurar el club una sola vez y operarlo en segundos todos los días.</p>
+        </div>
+
+        <!-- GUIA 1 -->
+        <div class="guide-block searchable">
+          <div class="guide-header">
+            <h3>⚙️ 1. Configuración inicial y Marca Blanca</h3>
+            <span class="tag">/admin/settings · /admin/courts</span>
+          </div>
+          <ol class="steps">
+            <li>Ingresá al panel administrativo en <code>/admin/login</code> con tus credenciales de administrador.</li>
+            <li>Andá a <strong>Canchas &amp; Horarios</strong> (<code>/admin/courts</code>): creá tus canchas (nombre, superficie) y definí los horarios de apertura, cierre y duración de turno (ej. 90 min) para cada día de la semana.</li>
+            <li>Entrá a <strong>Configuración &amp; Personalización</strong> (<code>/admin/settings</code>) y cargá: nombre del club, teléfono WhatsApp, <strong>@Instagram</strong>, <strong>Dirección</strong>, precio de reserva y seña.</li>
+            <li>En la pestaña de <strong>Apariencia y Branding</strong>: elegí el estilo de la app de clientes (<em>Clásico Original</em> o <em>Pro Sport 2026</em>), el tema (Claro/Oscuro), colores primario/secundario, subí tu <strong>Logo</strong>, configurá el <strong>Splash Screen</strong> y opcionalmente una foto de fondo con desenfoque.</li>
+            <li>Activá o desactivá los módulos que usa tu club (Torneos, Rankings, Clases, Comunidad, Cuentas Corrientes) y, si cobrás señas online, pegá tu <strong>Access Token de Mercado Pago</strong>. Guardá los cambios.</li>
+          </ol>
+        </div>
+
+        <!-- GUIA 2 -->
+        <div id="admin-operacion" class="guide-block searchable">
+          <div class="guide-header">
+            <h3>📅 2. Gestión diaria de Turnos, Abonos y Bloqueos</h3>
+            <span class="tag">/admin/m · /admin/calendar · /admin/abonos</span>
+          </div>
+          <ol class="steps">
+            <li><strong>Desde el celular (<code>/admin/m</code>):</strong> elegí el día en la barra superior de 7 días (o el calendario). Tocá <strong>Dados</strong>, <strong>Libres</strong> o <strong>Total</strong> para filtrar al instante.</li>
+            <li><strong>Reservar un turno libre:</strong> tocá cualquier horario libre (o el botón flotante <strong>+ Reservar</strong>), buscá un jugador existente o cargá nombre y teléfono, elegí cancha y confirmá.</li>
+            <li><strong>Gestionar un turno ocupado:</strong> tocá la tarjeta del turno para registrar el cobro (total o parcial por medio de pago), sumar consumos de cantina, cambiar de cancha/horario, enviar aviso o cancelar.</li>
+            <li><strong>Abonos Fijos (<code>/admin/abonos</code>):</strong> creá turnos recurrentes semanales para un socio. Si el jugador avisa que una semana puntual no puede ir, usá <strong>Liberar turno</strong>: ese día queda libre automáticamente para otro jugador sin borrar el abono fijo.</li>
+            <li><strong>Bloqueos:</strong> en el calendario podés bloquear rangos horarios (lluvia, mantenimiento o torneo interno) para que nadie reserve desde la web.</li>
+          </ol>
+        </div>
+
+        <!-- GUIA 3 -->
+        <div id="admin-finanzas" class="guide-block searchable">
+          <div class="guide-header">
+            <h3>💵 3. Caja Diaria, Cantina POS, Cuentas Corrientes y Gastos</h3>
+            <span class="tag">/admin/caja · /admin/cantina · /admin/m/cantina</span>
+          </div>
+          <ol class="steps">
+            <li><strong>Cantina POS:</strong> cargá tus bebidas, pelotas, grips y snacks con precio y stock. Para vender (en PC o desde <code>/admin/m/cantina</code>), tocá los productos, elegí método de pago (o imputalo a un socio/turno) y confirmá la venta.</li>
+            <li><strong>Caja Diaria (<code>/admin/caja</code>):</strong> consultá en tiempo real el resumen de ingresos del día separado por Efectivo, Transferencia, Tarjeta y Mercado Pago, junto con el detalle de cada cobro.</li>
+            <li><strong>Cuentas Corrientes (<code>/admin/cuentas-corrientes</code>):</strong> llevá el saldo de socios frecuentes; podés cargar consumos o turnos fiados y registrar pagos parciales cuando abonan.</li>
+            <li><strong>Gastos Operativos (<code>/admin/expenses</code>):</strong> anotá compras de mercadería, sueldos, luz o mantenimiento para obtener el resultado neto real del club.</li>
+          </ol>
+        </div>
+
+        <!-- GUIA 4: TORNEOS -->
+        <div id="manual-torneos" class="guide-block searchable">
+          <div class="guide-header">
+            <h3>🏆 4. Cómo crear y dirigir un Torneo de punta a punta</h3>
+            <span class="tag">/admin/torneos · /admin/m/torneos · /tv</span>
+          </div>
+          <ol class="steps">
+            <li><strong>Crear con el Asistente Inteligente:</strong> en <code>/admin/torneos</code> tocá <strong>Asistente Inteligente de Torneos</strong>. En 4 pasos definís nombre, fechas, inscripción, modalidad (<em>Categoría Única</em>, <em>Torneo por Suma</em> o <em>Libre/Abierta</em>), canchas, zonas, parejas por zona y horario de inicio. El sistema genera automáticamente todas las zonas, plazas libres y el fixture continuo sin huecos.</li>
+            <li><strong>Inscripciones (Online y Manuales):</strong> mientras el torneo está en estado <em>Inscripciones Abiertas</em>, los jugadores se anotan desde <code>/torneos</code> eligiendo su zona/horario disponible (sin ver los nombres rivales) y pagando la seña si está activa. Desde <strong>Equipos</strong> o <strong>Zonas</strong> también podés cargar parejas manualmente o marcar pagos.</li>
+            <li><strong>Publicar Zonas:</strong> cuando cerrás inscripciones y acomodás parejas (mover entre zonas, reordenar o ajustar horarios), presioná <strong>Publicar Zonas en App</strong> para que todos los jugadores vean los cruces oficiales.</li>
+            <li><strong>Cargar Resultados en Mesa de Control:</strong> en la pestaña <strong>Mesa de Control</strong> (o desde el celular en <code>/admin/m/torneos</code>), tocá <strong>Iniciar</strong> para marcar el partido <em>EN VIVO</em> y al finalizar escribí el marcador de Pareja 1 (ej. <code>6-4 6-3</code> o <code>6-4 / 7-5</code>): el marcador rival y ganador se calculan solos. Si hay set empatado (ej. <code>6-6</code>), se abre el cargador de <strong>Tiebreak</strong>.</li>
+            <li><strong>Desempates y Llaves Eliminatorias:</strong> si una zona termina empatada en puntos, la Mesa de Control te avisa y te deja confirmar 1° y 2° clasificado. Al completar los partidos de zona, tocá <strong>Generar Cuadro desde Zonas</strong>: los 1° reciben BYE en mitades opuestas sin revanchas de misma zona en R1. Podés usar <strong>Auto-programar</strong> para asignar canchas y horarios sin choques.</li>
+            <li><strong>Modo Pantalla TV (<code>/tv</code>):</strong> abrí <code>/tv</code> en el televisor del club; rota automáticamente entre <em>Partidos en Vivo</em>, <em>Tabla de Zonas</em>, <em>Cuadro Eliminatorio</em>, <em>Próximos Cruces</em>, <em>Resultados</em> y el <em>Cuadro de Honor de Campeones</em> al finalizar la Final.</li>
+          </ol>
+          <div class="tip">
+            <strong>Tip operativo:</strong> si cargaste un resultado por error en Mesa de Control, usá el botón <strong>Revertir resultado (↺)</strong> en la tarjeta del partido finalizado; recalcula automáticamente la tabla de la zona y libera la plaza siguiente.
+          </div>
+        </div>
+
+        <!-- GUIA 5: PLACAS INSTAGRAM -->
+        <div id="manual-ig" class="guide-block searchable">
+          <div class="guide-header">
+            <h3>📸 5. Publicar Turnos Libres en Instagram y WhatsApp</h3>
+            <span class="tag">Botón IG en /admin/m · /admin/calendar · /admin/dashboard</span>
+          </div>
+          <ol class="steps">
+            <li>Tocá el botón <strong>IG</strong> en la barra superior de <strong>Turnos Móvil</strong> (<code>/admin/m</code>), en la pestaña <strong>Más</strong>, o el botón <strong>Placa IG · Turnos Libres</strong> en Calendario / Dashboard de PC.</li>
+            <li>Elegí la fecha (<strong>Hoy</strong>, <strong>Mañana</strong> u otra fecha) y filtrá por franja (<strong>Todo el día, Mañana, Tarde o Noche</strong>). Por defecto se ocultan los horarios de hoy que ya pasaron.</li>
+            <li>Elegí formato <strong>Story / Estado (9:16)</strong> o <strong>Post Feed (4:5)</strong>, el estilo visual (<em>Pro Sport</em>, <em>Foto Club</em> o <em>Minimal Claro</em>) y si querés agrupar <em>Por Cancha</em> o <em>Por Horario</em>.</li>
+            <li>Personalizá opcionalmente el título, una promo flash, si mostrar precio, link de reserva, WhatsApp, <code>@instagram</code> y dirección (podés guardar tu @ y dirección directo desde el botón <strong>Guardar IG / Dir.</strong>).</li>
+            <li>Tocá <strong>Compartir a Instagram / WhatsApp</strong> desde el celular para mandar la placa PNG HD directo a tus Stories o grupos (o tocá <strong>Descargar PNG</strong> y <strong>Copiar texto</strong> para pegar el listado completo).</li>
+          </ol>
+        </div>
+
+        <!-- GUIA 6: PWA ADMIN Y NOTIFICACIONES -->
+        <div id="manual-pwa" class="guide-block searchable">
+          <div class="guide-header">
+            <h3>🔔 6. Instalar el Panel Admin como App y activar Notificaciones Push</h3>
+            <span class="tag">Campana en /admin/m · Pie de Sidebar PC · /admin/settings</span>
+          </div>
+          <ol class="steps">
+            <li><strong>En Android (Chrome):</strong> abrí <code>/admin/m</code>, iniciá sesión y tocá la <strong>campana</strong> (arriba a la derecha) o el banner <em>"Instalá la App Admin"</em> → presioná <strong>Instalar App Admin ahora</strong>. Se crea un ícono independiente del de clientes.</li>
+            <li><strong>En iPhone / iPad (Safari):</strong> abrí <code>/admin/m</code> en Safari, tocá <strong>Compartir</strong> (ícono inferior) → <strong>"Añadir a pantalla de inicio"</strong> → <strong>Añadir</strong>. Luego abrí el ícono nuevo del Admin desde tu pantalla de inicio.</li>
+            <li><strong>En PC (Chrome / Edge):</strong> abrí <code>/admin/dashboard</code>, tocá <strong>App y Notificaciones</strong> al pie del menú izquierdo → <strong>Instalar App Admin ahora</strong>.</li>
+            <li><strong>Activar notificaciones en cada dispositivo:</strong> una vez instalada (o abierta en Chrome/Edge), tocá la <strong>campana</strong> → activá el interruptor de <strong>Notificaciones Push</strong> → aceptá el permiso del sistema.</li>
+            <li><strong>Confirmar al instante:</strong> presioná <strong>"Enviar notificación de prueba a este equipo"</strong> para comprobar que el celular o PC suena y muestra la alerta correctamente.</li>
+          </ol>
+          <div class="warn">
+            <strong>Importante en iPhone/iPad:</strong> Apple solo habilita notificaciones Push web cuando la app está agregada a la pantalla de inicio y se abre desde ese ícono. Cada encargado o socio administrador puede repetir estos pasos en su propio celular para recibir alertas en simultáneo.
+          </div>
+        </div>
+
+        <!-- GUIA 7: RANKINGS, CLASES Y COMUNIDAD -->
+        <div id="admin-comunidad" class="guide-block searchable">
+          <div class="guide-header">
+            <h3>🏅 7. Rankings, Categorías, Clases y Comunidad</h3>
+            <span class="tag">/admin/rankings · /admin/clases · /admin/comunidad</span>
+          </div>
+          <ol class="steps">
+            <li><strong>Categorías de Jugadores (<code>/admin/categorias-jugadores</code>):</strong> asigná o actualizá la categoría oficial (1ra a 8va) de cada jugador del club para controlar inscripciones de torneos y partidos abiertos.</li>
+            <li><strong>Rankings (<code>/admin/rankings</code>):</strong> creá rankings por categoría y cargá puntos o posiciones manuales visibles al instante en <code>/ranking</code>.</li>
+            <li><strong>Clases &amp; Escuela (<code>/admin/clases</code>):</strong> configurá profesores, planes y clases semanales; cada clase reserva automáticamente su franja en la cancha elegida.</li>
+            <li><strong>Comunidad (<code>/admin/comunidad</code>):</strong> moderá publicaciones del muro, gestioná partidos abiertos y activá/desactivá sub-módulos (Muro, Partidos Abiertos, Chat) desde Configuración.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- MANUAL DE JUGADORES / CLIENTES                        -->
+      <!-- ===================================================== -->
+      <section id="manual-jugadores" class="section">
+        <div class="section-head">
+          <span class="section-kicker">Manual de Usuario · Jugadores y Clientes</span>
+          <h2>Cómo usar la App del Club</h2>
+          <p>Guía simple para que cualquier jugador reserve, pague y participe en segundos.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="guide-block searchable">
+            <div class="guide-header">
+              <h3>🎾 Reservar una cancha</h3>
+              <span class="tag">/ · /reservas</span>
+            </div>
+            <ol class="steps">
+              <li>Ingresá a la web del club (o abrí la app instalada en tu celular).</li>
+              <li>Elegí el <strong>día</strong>, la <strong>cancha</strong> y el <strong>horario disponible</strong> que prefieras.</li>
+              <li>Confirmá tus datos (si iniciaste sesión se completan solos). Si el club solicita seña, pagá en segundos con <strong>Mercado Pago</strong>.</li>
+              <li>¡Listo! Recibís la confirmación inmediata y tu turno aparece en <strong>Mis Turnos</strong>.</li>
+            </ol>
+          </div>
+
+          <div class="guide-block searchable">
+            <div class="guide-header">
+              <h3>🔐 Cuenta, Huella / FaceID y Mis Turnos</h3>
+              <span class="tag">/perfil · /mis-turnos</span>
+            </div>
+            <ol class="steps">
+              <li>Registrate en <code>/registro</code> o ingresá en <code>/login-usuario</code> con tu teléfono/email y contraseña.</li>
+              <li>Activá el acceso biométrico (<strong>Huella / FaceID</strong>) cuando la app te lo sugiera para entrar sin escribir claves.</li>
+              <li>En <strong>Mis Turnos</strong> consultás tus próximas reservas y, si tenés un <strong>Abono Fijo</strong> y un día no podés ir, podés <strong>Liberar turno</strong> en 1 toque para que otro jugador lo aproveche.</li>
+              <li>En <strong>Cuenta Corriente</strong> revisás tu saldo y pagos registrados por el club.</li>
+            </ol>
+          </div>
+
+          <div id="jugadores-torneos" class="guide-block searchable">
+            <div class="guide-header">
+              <h3>🏆 Inscribirse en Torneos y ver resultados</h3>
+              <span class="tag">/torneos</span>
+            </div>
+            <ol class="steps">
+              <li>Entrá a <strong>Torneos</strong>, elegí el torneo con inscripciones abiertas y tocá <strong>Inscribir Pareja</strong>.</li>
+              <li>Seleccioná la categoría habilitada para tu nivel, elegí la zona/horario disponible y buscá a tu compañero en el sistema (o cargá sus datos si es nuevo).</li>
+              <li>Aboná la seña si corresponde. Una vez que el club publique las zonas, vas a ver la tabla de posiciones, el fixture, los partidos <strong>EN VIVO</strong> y las llaves eliminatorias en tiempo real.</li>
+            </ol>
+          </div>
+
+          <div class="guide-block searchable">
+            <div class="guide-header">
+              <h3>🤝 Comunidad ("Falta 1"), Rankings y Clases</h3>
+              <span class="tag">/comunidad · /ranking · /clases</span>
+            </div>
+            <ol class="steps">
+              <li><strong>¿Te falta 1 jugador?</strong> Entrá a <strong>Comunidad → Partidos Abiertos</strong>, publicá fecha, hora y categoría necesaria o sumate con 1 clic a un partido abierto.</li>
+              <li>Chateá con otros jugadores desde el <strong>Chat interno</strong> sin salir de la app.</li>
+              <li>Consultá tu posición en <strong>Rankings</strong>, tu nivel en <strong>Categorías</strong> e inscribite a entrenamientos en <strong>Clases</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- PREGUNTAS FRECUENTES (FAQ)                            -->
+      <!-- ===================================================== -->
+      <section id="faq" class="section">
+        <div class="section-head">
+          <span class="section-kicker">Soporte Rápido</span>
+          <h2>Preguntas Frecuentes (FAQ)</h2>
+          <p>Respuestas rápidas a las dudas más habituales del día a día.</p>
+        </div>
+
+        <details class="faq searchable">
+          <summary>¿Puedo tener instalada la App de Clientes y la App del Panel Admin en el mismo celular?</summary>
+          <p>Sí. Ambas apps tienen configuraciones e identificadores separados (la de clientes abre en <code>/</code> y la de administración en <code>/admin/m</code>). Podés tener ambos íconos en tu pantalla de inicio y sus notificaciones funcionan de forma independiente.</p>
+        </details>
+
+        <details class="faq searchable">
+          <summary>¿Cuántas personas pueden recibir notificaciones de reservas en el club?</summary>
+          <p>Todas las que necesites, sin límite. Cada dueño, encargado o recepcionista que inicie sesión en el Panel Admin y active el interruptor de Notificaciones Push en su celular o computadora queda suscripto y recibe las alertas al instante.</p>
+        </details>
+
+        <details class="faq searchable">
+          <summary>No me llegan notificaciones en iPhone / iPad, ¿qué debo hacer?</summary>
+          <p>En iOS (16.4+) las notificaciones web solo funcionan si primero instalás la app con Safari → <strong>Compartir → Añadir a pantalla de inicio</strong>, la abrís desde ese nuevo ícono y luego activás las notificaciones desde la campana. Verificá también que el iPhone no esté en modo <em>No Molestar</em>.</p>
+        </details>
+
+        <details class="faq searchable">
+          <summary>¿Cómo funciona la privacidad de zonas en los torneos antes de iniciar?</summary>
+          <p>Cuando creás un torneo con el Asistente Inteligente, las zonas nacen en estado <em>Borrador</em>. Los jugadores pueden ver los horarios disponibles y reservar su plaza, pero no ven qué rivales se anotaron en cada zona hasta que el administrador presione <strong>Publicar Zonas en App</strong>.</p>
+        </details>
+
+        <details class="faq searchable">
+          <summary>¿Cómo resuelvo un empate de puntos en una zona de torneo antes de armar las llaves?</summary>
+          <p>Entrá a la pestaña <strong>Mesa de Control</strong> del torneo. El sistema detecta automáticamente triples empates o empates por el 2° puesto y muestra selectores para elegir manualmente al 1° y 2° clasificado. Al guardar, ya podés generar el cuadro eliminatorio.</p>
+        </details>
+
+        <details class="faq searchable">
+          <summary>¿La placa de turnos libres de Instagram se actualiza sola si alguien reserva una cancha?</summary>
+          <p>Cada vez que abrís el generador de placas (o tocás el botón de actualizar ↻), el sistema consulta los turnos libres reales en ese segundo, descontando reservas nuevas, abonos fijos, clases y bloqueos. En 5 segundos tenés la foto actualizada lista para compartir a Stories o WhatsApp.</p>
+        </details>
+
+        <details class="faq searchable">
+          <summary>¿Puedo cambiar el diseño de la app de clientes sin perder nada?</summary>
+          <p>Sí. En <code>/admin/settings</code> podés alternar libremente entre el estilo <strong>Clásico Original</strong> y el estilo <strong>Pro Sport 2026</strong>, cambiar colores, logos y fondos cuantas veces quieras sin afectar reservas, socios ni datos históricos.</p>
+        </details>
+      </section>
+
+      <footer>
+        <div><strong>OnlyPadel</strong> · Manual oficial del sistema</div>
+        <div>Powered by <strong>NanoLabs</strong> · Documentación 100% responsive</div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var themeBtn = document.getElementById('themeToggle');
+      var backBtn = document.getElementById('backBtn');
+      var searchInput = document.getElementById('searchInput');
+      var noResults = document.getElementById('noResults');
+
+      // Tema persistente
+      var savedTheme = null;
+      try { savedTheme = localStorage.getItem('onlypadel_manual_theme'); } catch (e) {}
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        html.setAttribute('data-theme', savedTheme);
+      }
+      function syncThemeLabel() {
+        var isLight = html.getAttribute('data-theme') === 'light';
+        themeBtn.textContent = isLight ? '🌙 Oscuro' : '☀️ Claro';
+      }
+      syncThemeLabel();
+
+      themeBtn.addEventListener('click', function () {
+        var next = html.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        html.setAttribute('data-theme', next);
+        try { localStorage.setItem('onlypadel_manual_theme', next); } catch (e) {}
+        syncThemeLabel();
+      });
+
+      // Botón volver seguro (funciona en pestaña nueva, PWA o misma ventana)
+      backBtn.addEventListener('click', function () {
+        if (window.opener && !window.opener.closed) {
+          window.close();
+          return;
+        }
+        if (window.history.length > 1) {
+          window.history.back();
+          return;
+        }
+        window.location.href = '/';
+      });
+
+      // Buscador en vivo
+      var items = Array.prototype.slice.call(document.querySelectorAll('.searchable'));
+      function normalize(str) {
+        return (str || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+      }
+
+      searchInput.addEventListener('input', function () {
+        var q = normalize(searchInput.value.trim());
+        var visibleCount = 0;
+
+        items.forEach(function (el) {
+          if (!q) {
+            el.classList.remove('hidden-by-search');
+            visibleCount++;
+            return;
+          }
+          var hay = normalize(el.textContent);
+          if (hay.indexOf(q) !== -1) {
+            el.classList.remove('hidden-by-search');
+            if (el.tagName === 'DETAILS') el.open = true;
+            visibleCount++;
+          } else {
+            el.classList.add('hidden-by-search');
+          }
+        });
+
+        noResults.style.display = q && visibleCount === 0 ? 'block' : 'none';
+      });
+    })();
+  </script>
+</body>
+</html>

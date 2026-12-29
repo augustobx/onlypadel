@@ -9,7 +9,7 @@ import {
   LayoutDashboard, Calendar, MapPin, CreditCard, Settings, Menu, X, LogOut, 
   Trophy, ClipboardList, CalendarDays, Users, BarChart3, BadgeCheck, ExternalLink,
   Sparkles, Coffee, DollarSign, FileText, MessageSquare, GraduationCap, Smartphone,
-  Bell, Download
+  Bell, Download, HelpCircle
 } from 'lucide-react';
 import { useAdminPwa } from '@/hooks/useAdminPwa';
 import AdminPwaModal from '@/components/admin-pwa/AdminPwaModal';
@@ -104,6 +104,16 @@ export default function AdminSidebar({
           <span className="text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-[var(--color-primary)] text-[var(--color-primary-foreground)]">Admin</span>
         </div>
         <div className="flex items-center gap-2">
+          <a
+            href="/manual-onlypadel.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Manual de usuario y guía OnlyPadel"
+            aria-label="Manual de usuario OnlyPadel"
+            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-colors"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </a>
           <button
             type="button"
             onClick={() => {
@@ -159,6 +169,16 @@ export default function AdminSidebar({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Panel Admin
             </p>
           </div>
+          <a
+            href="/manual-onlypadel.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Manual de usuario y guía OnlyPadel"
+            aria-label="Manual de usuario OnlyPadel"
+            className="w-8 h-8 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors shrink-0 border border-slate-700/60"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </a>
         </div>
 
         {/* Links de Navegación agrupados */}

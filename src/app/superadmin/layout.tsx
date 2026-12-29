@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Building2, CheckCircle2, LayoutDashboard, Layers, LogOut, Shield } from 'lucide-react';
+import { Building2, CheckCircle2, HelpCircle, LayoutDashboard, Layers, LogOut, Shield } from 'lucide-react';
 import { getPlatformSession } from '@/lib/platform-auth';
 import { isPlatformRequest } from '@/lib/tenant-context';
 import { superAdminLogout } from '@/actions/superadmin';
@@ -24,8 +24,9 @@ export default async function SuperAdminLayout({ children }: { children: React.R
             <Link href="/superadmin/planes" className="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/60 flex items-center gap-2"><Layers className="w-4 h-4 text-emerald-400" />Planes SaaS</Link>
           </nav>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 border border-slate-800 px-2.5 py-1 rounded-full bg-slate-900"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />Servidor Debian OK</div>
+          <a href="/manual-onlypadel.html" target="_blank" rel="noopener noreferrer" title="Manual de usuario y guía OnlyPadel" aria-label="Manual de usuario OnlyPadel" className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 flex items-center justify-center transition-colors"><HelpCircle className="w-4 h-4" /></a>
           <form action={superAdminLogout}><button className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/10 border border-red-500/20 flex items-center gap-1.5"><LogOut className="w-3.5 h-3.5" />Salir</button></form>
         </div>
       </header>

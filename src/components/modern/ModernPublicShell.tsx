@@ -19,6 +19,7 @@ import {
   MessageCircle,
   LogIn,
   ChevronRight,
+  HelpCircle,
 } from 'lucide-react';
 import BrandBackground from '@/components/BrandBackground';
 import CategoryRequiredModal from '@/components/CategoryRequiredModal';
@@ -253,7 +254,17 @@ export default function ModernPublicShell({
               </div>
             </Link>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <a
+                href="/manual-onlypadel.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Manual de usuario y guía OnlyPadel"
+                aria-label="Manual de usuario OnlyPadel"
+                className="w-8 h-8 rounded-full bg-muted/70 hover:bg-muted border border-border/70 flex items-center justify-center text-muted-foreground hover:text-foreground transition-all active:scale-95 shrink-0"
+              >
+                <HelpCircle className="w-4 h-4" />
+              </a>
               {features.usersModuleEnabled && (
                 session ? (
                   <Link

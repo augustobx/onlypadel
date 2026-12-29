@@ -16,6 +16,7 @@ import {
   BellOff,
   Download,
   X,
+  HelpCircle,
 } from 'lucide-react';
 import { logoutAdmin } from '@/actions/auth';
 import { useAdminPwa } from '@/hooks/useAdminPwa';
@@ -120,6 +121,16 @@ export default function MobileAdminShell({
           </Link>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href="/manual-onlypadel.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
+              title="Manual de usuario y guía OnlyPadel"
+              aria-label="Manual de usuario OnlyPadel"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </a>
             <button
               type="button"
               onClick={() => setPwaModalOpen(true)}

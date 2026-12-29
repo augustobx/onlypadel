@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { BadgeCheck, BarChart3, CalendarDays, CalendarSearch, GraduationCap, Trophy, User, Users2 } from 'lucide-react';
+import { BadgeCheck, BarChart3, CalendarDays, CalendarSearch, GraduationCap, HelpCircle, Trophy, User, Users2 } from 'lucide-react';
 import CategoryRequiredModal from '@/components/CategoryRequiredModal';
 
 type PublicNavbarSettings = {
@@ -124,6 +124,16 @@ export default function PublicNavbar({
               <CalendarSearch className="w-4 h-4 text-slate-600 dark:text-slate-300" />
               <span className="hidden sm:inline">Buscar</span>
             </Link>
+            <a
+              href="/manual-onlypadel.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Manual de usuario y guía OnlyPadel"
+              aria-label="Manual de usuario OnlyPadel"
+              className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-500/15 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/30 transition-all active:scale-95 shrink-0"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </a>
           </div>
         </div>
       </div>
