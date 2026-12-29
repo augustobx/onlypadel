@@ -15,6 +15,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { createTournament, updateTournament } from '@/actions/tournaments';
+import ImageUploadField from '@/components/admin/ImageUploadField';
+import { EMPTY_TOURNAMENT_META, type TournamentMeta } from '@/lib/tournaments/meta';
 import type { TournamentFormatView } from '@/lib/tournaments/types';
 
 type EditableTournament = {
@@ -28,6 +30,7 @@ type EditableTournament = {
   depositAmount: number | string | { toString(): string };
   format: TournamentFormatView;
   maxTeams: number | null;
+  meta?: TournamentMeta;
 };
 
 function toDateInputValue(value?: string | Date): string {
@@ -54,6 +57,10 @@ export default function TournamentFormModal({ tournament }: { tournament?: Edita
     format: tournament?.format || 'KNOCKOUT',
     maxTeams: tournament?.maxTeams || '',
   });
+  const [meta, setMeta] = useState<TournamentMeta>({
+    ...EMPTY_TOURNAMENT_META,
+    ...(tournament?.meta || {}),
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +73,7 @@ export default function TournamentFormModal({ tournament }: { tournament?: Edita
         entryFee: Number(formData.entryFee),
         depositAmount: Number(formData.depositAmount),
         maxTeams: formData.maxTeams ? Number(formData.maxTeams) : null,
+        meta,
       };
 
       const result = tournament
@@ -80,6 +88,7 @@ export default function TournamentFormModal({ tournament }: { tournament?: Edita
             isPublished: false, requireDeposit: false, depositAmount: 0, 
             format: 'KNOCKOUT', maxTeams: ''
           });
+          setMeta({ ...EMPTY_TOURNAMENT_META });
         }
         router.refresh();
       } else {
@@ -109,18 +118,58 @@ export default function TournamentFormModal({ tournament }: { tournament?: Edita
         </DialogTrigger>
       )}
 
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{tournament ? 'Editar Torneo' : 'Nuevo Torneo'}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+          <ImageUploadField
+            id="modal-tournament-cover"
+            name="coverImage"
+            label="Portada del Torneo (opcional)"
+            value={meta.coverImage}
+            onChange={(url) => setMeta((prev) => ({ ...prev, coverImage: url }))}
+            folderType="tournaments"
+            previewHeightClass="h-32"
+          />
+
           <div className="space-y-2">
             <Label>Nombre del Torneo</Label>
             <Input
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Subtítulo / Edición</Label>
+              <Input
+                value={meta.subtitle}
+                onChange={(e) => setMeta((prev) => ({ ...prev, subtitle: e.target.value }))}
+                placeholder="Ej: Copa Primavera · 3 días"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Premio 1° Puesto</Label>
+              <Input
+                value={meta.prizeFirst}
+                onChange={(e) => setMeta((prev) => ({ ...prev, prizeFirst: e.target.value }))}
+                placeholder="Ej: $200.000 + Trofeos"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs">Descripción breve</Label>
+            <textarea
+              rows={2}
+              value={meta.description}
+              onChange={(e) => setMeta((prev) => ({ ...prev, description: e.target.value }))}
+              placeholder="Detalles, premios extra, formato de partidos..."
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none"
             />
           </div>
 

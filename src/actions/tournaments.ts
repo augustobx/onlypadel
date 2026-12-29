@@ -4,6 +4,41 @@ import { prisma } from '@/lib/prisma';
 import { tournamentSchema } from '@/lib/schemas';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin-auth';
+import {
+  EMPTY_TOURNAMENT_META,
+  parseTournamentMeta,
+  sanitizeTournamentMeta,
+  tournamentMetaKey,
+  type TournamentMeta,
+} from '@/lib/tournaments/meta';
+
+async function loadTournamentMetaMap(ids: string[]): Promise<Record<string, TournamentMeta>> {
+  if (ids.length === 0) return {};
+  const keys = ids.map(tournamentMetaKey);
+  const rows = await prisma.setting.findMany({
+    where: { key: { in: keys } },
+    select: { key: true, value: true },
+  });
+  const map: Record<string, TournamentMeta> = {};
+  for (const row of rows) {
+    const id = row.key.replace('tournament_meta:', '');
+    map[id] = parseTournamentMeta(row.value);
+  }
+  return map;
+}
+
+async function upsertTournamentMeta(tournamentId: string, input?: Partial<TournamentMeta> | null) {
+  if (!input) return;
+  const key = tournamentMetaKey(tournamentId);
+  const clean = sanitizeTournamentMeta(input);
+  const serialized = JSON.stringify(clean);
+  const existing = await prisma.setting.findFirst({ where: { key }, select: { id: true } });
+  if (existing) {
+    await prisma.setting.update({ where: { id: existing.id }, data: { value: serialized } });
+  } else {
+    await prisma.setting.create({ data: { key, value: serialized } });
+  }
+}
 
 export async function getTournaments() {
   try {
@@ -16,7 +51,14 @@ export async function getTournaments() {
         }
       }
     });
-    return { success: true, data: tournaments };
+    const metaMap = await loadTournamentMetaMap(tournaments.map((t) => t.id));
+    return {
+      success: true,
+      data: tournaments.map((t) => ({
+        ...t,
+        meta: metaMap[t.id] || { ...EMPTY_TOURNAMENT_META },
+      })),
+    };
   } catch (error) {
     console.error('Error fetching tournaments:', error);
     return { success: false, error: 'Error al cargar torneos' };
@@ -64,7 +106,15 @@ export async function getTournamentFull(id: string) {
         }
       }
     });
-    return { success: true, data: tournament };
+    if (!tournament) return { success: true, data: null };
+    const metaMap = await loadTournamentMetaMap([tournament.id]);
+    return {
+      success: true,
+      data: {
+        ...tournament,
+        meta: metaMap[tournament.id] || { ...EMPTY_TOURNAMENT_META },
+      },
+    };
   } catch (error) {
     console.error('Error fetching tournament:', error);
     return { success: false, error: 'Error al cargar torneo' };
@@ -97,8 +147,15 @@ export async function createTournament(data: unknown) {
       }
     });
 
-    revalidatePath('/admin/torneos');
-    revalidatePath('/torneos');
+    const rawMeta = (data as { meta?: Partial<TournamentMeta> })?.meta;
+    if (rawMeta) {
+      await upsertTournamentMeta(tournament.id, rawMeta);
+    }
+
+    revalidatePath('/admin/torneos', 'layout');
+    revalidatePath('/admin/m/torneos', 'layout');
+    revalidatePath('/torneos', 'layout');
+    revalidatePath('/tv');
     
     return { success: true, tournament };
   } catch (error) {
@@ -133,10 +190,15 @@ export async function updateTournament(id: string, data: unknown) {
       }
     });
 
-    revalidatePath('/admin/torneos');
-    revalidatePath(`/admin/torneos/${id}`);
-    revalidatePath('/torneos');
-    revalidatePath(`/torneos/${id}`);
+    const rawMeta = (data as { meta?: Partial<TournamentMeta> })?.meta;
+    if (rawMeta) {
+      await upsertTournamentMeta(id, rawMeta);
+    }
+
+    revalidatePath('/admin/torneos', 'layout');
+    revalidatePath('/admin/m/torneos', 'layout');
+    revalidatePath('/torneos', 'layout');
+    revalidatePath('/tv');
     
     return { success: true, tournament };
   } catch (error) {
@@ -231,15 +293,42 @@ export async function deleteTournament(id: string) {
         await tx.tournamentTeam.deleteMany({ where: { categoryId: category.id } });
       }
       await tx.tournamentCategory.deleteMany({ where: { tournamentId: id } });
+      await tx.setting.deleteMany({ where: { key: tournamentMetaKey(id) } });
       await tx.tournament.delete({ where: { id } });
     });
     
-    revalidatePath('/admin/torneos');
-    revalidatePath('/torneos');
+    revalidatePath('/admin/torneos', 'layout');
+    revalidatePath('/admin/m/torneos', 'layout');
+    revalidatePath('/torneos', 'layout');
+    revalidatePath('/tv');
     return { success: true };
   } catch (error) {
     console.error('Error deleting tournament:', error);
     return { success: false, error: 'Error al eliminar torneo' };
+  }
+}
+
+export async function updateTournamentMetaAction(
+  tournamentId: string,
+  meta: Partial<TournamentMeta>
+) {
+  try {
+    await requireAdmin();
+    const exists = await prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true },
+    });
+    if (!exists) return { success: false, error: 'Torneo no encontrado' };
+
+    await upsertTournamentMeta(tournamentId, meta);
+    revalidatePath('/admin/torneos', 'layout');
+    revalidatePath('/admin/m/torneos', 'layout');
+    revalidatePath('/torneos', 'layout');
+    revalidatePath('/tv');
+    return { success: true };
+  } catch (error) {
+    console.error('Error updating tournament meta:', error);
+    return { success: false, error: 'No se pudo guardar la presentación del torneo' };
   }
 }
 
@@ -261,6 +350,7 @@ export interface TournamentWizardPayload {
   teamsPerZone: number;
   startTime: string; // "YYYY-MM-DDTHH:mm"
   matchDurationMinutes: number;
+  meta?: Partial<TournamentMeta>;
 }
 
 function parseArgentinaDate(input: string): Date {
@@ -529,6 +619,10 @@ export async function createTournamentWithWizard(payload: TournamentWizardPayloa
 
       return { tournamentId: finalTournamentId, categoryId: category.id };
     }, { timeout: 35000 });
+
+    if (payload.meta) {
+      await upsertTournamentMeta(result.tournamentId, payload.meta);
+    }
 
     revalidatePath('/admin/torneos', 'layout');
     revalidatePath('/admin/m/torneos', 'layout');

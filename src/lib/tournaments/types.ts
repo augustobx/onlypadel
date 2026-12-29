@@ -68,6 +68,8 @@ export type TournamentCategoryView = {
   groups: TournamentGroupView[];
 };
 
+import type { TournamentMeta } from './meta';
+
 export type TournamentView = {
   id: string;
   name: string;
@@ -80,6 +82,7 @@ export type TournamentView = {
   requireDeposit: boolean;
   depositAmount: string | number | { toString(): string };
   categories: TournamentCategoryView[];
+  meta?: TournamentMeta;
 };
 
 export type CourtView = { id: string; name: string };

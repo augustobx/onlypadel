@@ -15,6 +15,7 @@ import TournamentZonesGeneratorModal from './TournamentZonesGeneratorModal';
 import TournamentZonesView from './TournamentZonesView';
 import TournamentBracketView from './TournamentBracketView';
 import TournamentWizardModal from './TournamentWizardModal';
+import TournamentMetaEditorCard from './TournamentMetaEditorCard';
 import { Trash2, Zap, Users, Settings, LayoutGrid, Trophy, PlayCircle, MonitorPlay, Bot, Edit2, Check, X, Clock } from 'lucide-react';
 import type { TournamentView } from '@/lib/tournaments/types';
 
@@ -345,6 +346,8 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
               </CardContent>
             </Card>
           </div>
+
+          <TournamentMetaEditorCard tournamentId={tournament.id} initialMeta={tournament.meta} />
         </div>
       )}
 

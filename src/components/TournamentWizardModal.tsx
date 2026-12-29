@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { getCourts } from '@/actions/courts';
 import { createTournamentWithWizard } from '@/actions/tournaments';
 import { VALID_CATEGORIES, CATEGORY_LABELS } from '@/lib/tournaments/category-rules';
+import ImageUploadField from '@/components/admin/ImageUploadField';
 import type { CourtView } from '@/lib/tournaments/types';
 import { 
   Sparkles, 
@@ -47,6 +48,9 @@ export default function TournamentWizardModal({
   const [startDate, setStartDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [endDate, setEndDate] = useState(format(new Date(Date.now() + 2 * 86400000), 'yyyy-MM-dd'));
   const [entryFee, setEntryFee] = useState(15000);
+  const [coverImage, setCoverImage] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [prizeFirst, setPrizeFirst] = useState('');
 
   // Category Configuration
   const [categoryType, setCategoryType] = useState<'CATEGORIA_UNICA' | 'SUMA' | 'LIBRE'>('CATEGORIA_UNICA');
@@ -127,6 +131,9 @@ export default function TournamentWizardModal({
       teamsPerZone,
       startTime: startTimeCombined,
       matchDurationMinutes: matchDuration,
+      meta: !tournamentId && (coverImage || subtitle || prizeFirst)
+        ? { coverImage, subtitle, prizeFirst }
+        : undefined,
     });
 
     setLoading(false);
@@ -214,16 +221,50 @@ export default function TournamentWizardModal({
             {step === 1 && (
               <div className="space-y-4">
                 {!tournamentId && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-300 uppercase tracking-wider">Nombre del Torneo</Label>
-                    <Input
-                      required
-                      placeholder="Ej: Torneo Primavera 2026 / Master OnlyPadel"
-                      value={name}
-                      onChange={e => setName(e.target.value)}
-                      className="h-11 bg-slate-950 border-slate-800 text-white rounded-xl focus:ring-emerald-500"
-                    />
-                  </div>
+                  <>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold text-slate-300 uppercase tracking-wider">Nombre del Torneo</Label>
+                      <Input
+                        required
+                        placeholder="Ej: Torneo Primavera 2026 / Master OnlyPadel"
+                        value={name}
+                        onChange={e => setName(e.target.value)}
+                        className="h-11 bg-slate-950 border-slate-800 text-white rounded-xl focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+                      <ImageUploadField
+                        id="wizard-cover-image"
+                        name="coverImage"
+                        label="Imagen de Portada (opcional)"
+                        value={coverImage}
+                        onChange={setCoverImage}
+                        folderType="tournaments"
+                        previewHeightClass="h-28"
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-bold text-slate-400">Subtítulo / Edición (opcional)</Label>
+                          <Input
+                            placeholder="Ej: Copa Primavera · 3 días"
+                            value={subtitle}
+                            onChange={e => setSubtitle(e.target.value)}
+                            className="h-9 bg-slate-900 border-slate-800 text-white rounded-xl text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-bold text-slate-400">Premio 1° Puesto (opcional)</Label>
+                          <Input
+                            placeholder="Ej: $200.000 + Trofeos"
+                            value={prizeFirst}
+                            onChange={e => setPrizeFirst(e.target.value)}
+                            className="h-9 bg-slate-900 border-slate-800 text-white rounded-xl text-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">

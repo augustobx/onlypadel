@@ -9,6 +9,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { validatePairCategory } from '@/lib/tournaments/category-rules';
 import { sendAdminPushNotification } from '@/lib/push';
+import { EMPTY_TOURNAMENT_META, parseTournamentMeta, tournamentMetaKey, type TournamentMeta } from '@/lib/tournaments/meta';
 
 const registrationSchema = z.object({
   teamId: z.string().optional().nullable().or(z.literal('')),
@@ -34,12 +35,47 @@ export async function getPublicTournaments() {
   try {
     const tournaments = await prisma.tournament.findMany({
       where: { isPublished: true },
-      orderBy: { startDate: 'asc' },
+      orderBy: { startDate: 'desc' },
       include: {
-        categories: true,
+        categories: {
+          include: {
+            teams: {
+              select: {
+                id: true,
+                player1: { select: { phone: true } },
+              },
+            },
+          },
+        },
       }
     });
-    return { success: true, data: tournaments };
+
+    const metaRows = tournaments.length
+      ? await prisma.setting.findMany({
+          where: { key: { in: tournaments.map((t) => tournamentMetaKey(t.id)) } },
+          select: { key: true, value: true },
+        })
+      : [];
+    const metaMap: Record<string, TournamentMeta> = {};
+    for (const row of metaRows) {
+      metaMap[row.key.replace('tournament_meta:', '')] = parseTournamentMeta(row.value);
+    }
+
+    const enriched = tournaments.map((t) => {
+      const registeredTeamsCount = t.categories.reduce(
+        (acc, cat) => acc + cat.teams.filter((tm) => tm.player1?.phone !== 'DUMMY_PLAZA').length,
+        0
+      );
+      const totalSlotsCount = t.categories.reduce((acc, cat) => acc + cat.teams.length, 0);
+      return {
+        ...t,
+        registeredTeamsCount,
+        totalSlotsCount,
+        meta: metaMap[t.id] || { ...EMPTY_TOURNAMENT_META },
+      };
+    });
+
+    return { success: true, data: enriched };
   } catch (error) {
     console.error(error);
     return { success: false, error: 'Error al cargar torneos' };
@@ -142,7 +178,14 @@ export async function getTournamentDetails(id: string) {
         }
       }
     });
+    let meta: TournamentMeta = { ...EMPTY_TOURNAMENT_META };
     if (tournament) {
+      const metaRow = await prisma.setting.findFirst({
+        where: { key: tournamentMetaKey(tournament.id) },
+        select: { value: true },
+      });
+      if (metaRow) meta = parseTournamentMeta(metaRow.value);
+
       const userSession = await getUserSession();
       const currentUserId = userSession?.id;
 
@@ -172,7 +215,7 @@ export async function getTournamentDetails(id: string) {
         }
       }
     }
-    return { success: true, data: tournament };
+    return { success: true, data: tournament ? { ...tournament, meta } : null };
   } catch (error) {
     console.error(error);
     return { success: false, error: 'Error al cargar el torneo' };
