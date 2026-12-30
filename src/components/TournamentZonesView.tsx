@@ -22,7 +22,9 @@ import {
   updateMatchTimeAndCourt 
 } from '@/actions/tournament-engine';
 import { getCourts } from '@/actions/courts';
+import { getRecentTournamentPartners, type RecentTournamentPartner } from '@/actions/admin-calendar';
 import { VALID_CATEGORIES } from '@/lib/tournaments/category-rules';
+import AdminPlayerPicker, { type AdminPlayer } from './AdminPlayerPicker';
 import TournamentZonesGeneratorModal from './TournamentZonesGeneratorModal';
 import type { TournamentCategoryView, TournamentGroupView, CourtView } from '@/lib/tournaments/types';
 import { format } from 'date-fns';
@@ -52,15 +54,32 @@ export default function TournamentZonesView({
   const [assigningGroup, setAssigningGroup] = useState<TournamentGroupView | null>(null);
   const [addTeamMode, setAddTeamMode] = useState<'unassigned' | 'direct'>('direct');
   const [selectedUnassignedTeamId, setSelectedUnassignedTeamId] = useState<string>('');
-  const [directTeamData, setDirectTeamData] = useState({
-    teamName: '',
-    p1Name: '',
-    p1Phone: '',
-    p1Cat: (category.baseCategory as string) || '7ma',
-    p2Name: '',
-    p2Phone: '',
-    p2Cat: (category.baseCategory as string) || '7ma',
-  });
+  const [directTeamName, setDirectTeamName] = useState('');
+  const [directPlayer1, setDirectPlayer1] = useState<AdminPlayer | null>(null);
+  const [directPlayer2, setDirectPlayer2] = useState<AdminPlayer | null>(null);
+  const [directP1Cat, setDirectP1Cat] = useState<string>((category.baseCategory as string) || '7ma');
+  const [directP2Cat, setDirectP2Cat] = useState<string>((category.baseCategory as string) || '7ma');
+  const [directRecentPartners, setDirectRecentPartners] = useState<RecentTournamentPartner[]>([]);
+  const [loadingDirectPartners, setLoadingDirectPartners] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!directPlayer1?.id) {
+      setDirectRecentPartners([]);
+      return;
+    }
+    setLoadingDirectPartners(true);
+    void (async () => {
+      const res = await getRecentTournamentPartners(directPlayer1.id);
+      if (!cancelled) {
+        setDirectRecentPartners(res.success && res.data ? res.data : []);
+        setLoadingDirectPartners(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [directPlayer1?.id]);
 
   // Estados para editar partido
   const [editingMatch, setEditingMatch] = useState<{
@@ -202,29 +221,34 @@ export default function TournamentZonesView({
   const handleCreateDirectTeam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assigningGroup) return;
+    if (!directPlayer1 || !directPlayer2) {
+      alert('Seleccioná ambos jugadores para crear la pareja.');
+      return;
+    }
     setLoading('create_direct_team');
+    const p1FullName = `${directPlayer1.name} ${directPlayer1.lastName || ''}`.trim();
+    const p2FullName = `${directPlayer2.name} ${directPlayer2.lastName || ''}`.trim();
     const res = await createDirectTeamInGroup({
       categoryId: category.id,
       groupId: assigningGroup.id,
-      teamName: directTeamData.teamName || undefined,
-      player1Name: directTeamData.p1Name,
-      player1Phone: directTeamData.p1Phone,
-      player1Category: directTeamData.p1Cat,
-      player2Name: directTeamData.p2Name,
-      player2Phone: directTeamData.p2Phone,
-      player2Category: directTeamData.p2Cat,
+      teamName: directTeamName.trim() || undefined,
+      player1UserId: directPlayer1.id,
+      player1Name: p1FullName,
+      player1Phone: directPlayer1.phone || '',
+      player1Category: directP1Cat,
+      player2UserId: directPlayer2.id,
+      player2Name: p2FullName,
+      player2Phone: directPlayer2.phone || '',
+      player2Category: directP2Cat,
     });
     if (res.success) {
       setAssigningGroup(null);
-      setDirectTeamData({
-        teamName: '',
-        p1Name: '',
-        p1Phone: '',
-        p1Cat: (category.baseCategory as string) || '7ma',
-        p2Name: '',
-        p2Phone: '',
-        p2Cat: (category.baseCategory as string) || '7ma',
-      });
+      setDirectTeamName('');
+      setDirectPlayer1(null);
+      setDirectPlayer2(null);
+      setDirectRecentPartners([]);
+      setDirectP1Cat((category.baseCategory as string) || '7ma');
+      setDirectP2Cat((category.baseCategory as string) || '7ma');
       setFeedback({ text: '¡Pareja registrada exitosamente en la zona y fixture actualizado!', type: 'success' });
       onRefresh();
     } else {
@@ -737,43 +761,30 @@ export default function TournamentZonesView({
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-slate-500">Nombre de la Pareja (Opcional)</Label>
                   <Input
-                    placeholder="Ej: González / Pérez"
-                    value={directTeamData.teamName}
-                    onChange={e => setDirectTeamData(prev => ({ ...prev, teamName: e.target.value }))}
+                    placeholder={directPlayer1 && directPlayer2 ? `${directPlayer1.name} / ${directPlayer2.name}` : 'Ej: González / Pérez'}
+                    value={directTeamName}
+                    onChange={e => setDirectTeamName(e.target.value)}
                     className="h-9 text-xs"
                   />
                 </div>
 
                 {/* JUGADOR 1 */}
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
-                  <p className="text-[11px] font-black uppercase text-emerald-600 dark:text-emerald-400">Jugador 1</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <Label className="text-[10px] text-slate-400">Nombre Completo</Label>
-                      <Input
-                        required
-                        placeholder="Nombre y Apellido"
-                        value={directTeamData.p1Name}
-                        onChange={e => setDirectTeamData(prev => ({ ...prev, p1Name: e.target.value }))}
-                        className="h-9 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-[10px] text-slate-400">Teléfono WhatsApp</Label>
-                      <Input
-                        required
-                        placeholder="Ej: 3794123456"
-                        value={directTeamData.p1Phone}
-                        onChange={e => setDirectTeamData(prev => ({ ...prev, p1Phone: e.target.value }))}
-                        className="h-9 text-xs"
-                      />
-                    </div>
-                  </div>
+                  <AdminPlayerPicker
+                    label="🎾 Jugador 1"
+                    selectedPlayer={directPlayer1}
+                    onSelect={(p) => {
+                      setDirectPlayer1(p);
+                      if (p?.category) setDirectP1Cat(p.category);
+                      if (p && directPlayer2?.id === p.id) setDirectPlayer2(null);
+                    }}
+                    excludeUserId={directPlayer2?.id}
+                  />
                   <div>
-                    <Label className="text-[10px] text-slate-400">Categoría Obligatoria</Label>
+                    <Label className="text-[10px] text-slate-400">Categoría</Label>
                     <select
-                      value={directTeamData.p1Cat}
-                      onChange={e => setDirectTeamData(prev => ({ ...prev, p1Cat: e.target.value }))}
+                      value={directP1Cat}
+                      onChange={e => setDirectP1Cat(e.target.value)}
                       className="w-full h-8 px-2 text-xs rounded-lg border bg-white dark:bg-slate-900 font-bold"
                     >
                       {VALID_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -783,34 +794,31 @@ export default function TournamentZonesView({
 
                 {/* JUGADOR 2 */}
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
-                  <p className="text-[11px] font-black uppercase text-emerald-600 dark:text-emerald-400">Jugador 2</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <Label className="text-[10px] text-slate-400">Nombre Completo</Label>
-                      <Input
-                        required
-                        placeholder="Nombre y Apellido"
-                        value={directTeamData.p2Name}
-                        onChange={e => setDirectTeamData(prev => ({ ...prev, p2Name: e.target.value }))}
-                        className="h-9 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-[10px] text-slate-400">Teléfono WhatsApp</Label>
-                      <Input
-                        required
-                        placeholder="Ej: 3794987654"
-                        value={directTeamData.p2Phone}
-                        onChange={e => setDirectTeamData(prev => ({ ...prev, p2Phone: e.target.value }))}
-                        className="h-9 text-xs"
-                      />
-                    </div>
-                  </div>
+                  <AdminPlayerPicker
+                    label="🎾 Jugador 2 (Compañero)"
+                    selectedPlayer={directPlayer2}
+                    onSelect={(p) => {
+                      setDirectPlayer2(p);
+                      if (p?.category) setDirectP2Cat(p.category);
+                    }}
+                    excludeUserId={directPlayer1?.id}
+                    loadingSuggestions={Boolean(directPlayer1) && loadingDirectPartners}
+                    suggestedLabel={
+                      directPlayer1
+                        ? `Últimos compañeros de ${directPlayer1.name} en torneos`
+                        : undefined
+                    }
+                    suggestedPlayers={directRecentPartners.map((rp) => ({
+                      ...rp,
+                      badge: rp.tournamentsCount > 1 ? `×${rp.tournamentsCount} torneos` : '1 torneo',
+                      subtitle: `Último: ${rp.lastTournamentName}`,
+                    }))}
+                  />
                   <div>
-                    <Label className="text-[10px] text-slate-400">Categoría Obligatoria</Label>
+                    <Label className="text-[10px] text-slate-400">Categoría</Label>
                     <select
-                      value={directTeamData.p2Cat}
-                      onChange={e => setDirectTeamData(prev => ({ ...prev, p2Cat: e.target.value }))}
+                      value={directP2Cat}
+                      onChange={e => setDirectP2Cat(e.target.value)}
                       className="w-full h-8 px-2 text-xs rounded-lg border bg-white dark:bg-slate-900 font-bold"
                     >
                       {VALID_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -823,7 +831,7 @@ export default function TournamentZonesView({
                   <Button 
                     type="submit" 
                     size="sm" 
-                    disabled={loading === 'create_direct_team'}
+                    disabled={loading === 'create_direct_team' || !directPlayer1 || !directPlayer2}
                     className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                   >
                     {loading === 'create_direct_team' ? 'Guardando...' : 'Crear Pareja en Zona'}

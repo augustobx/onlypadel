@@ -746,9 +746,11 @@ export default function UsuariosClient({ initialUsers }: { initialUsers: UserDat
                                         value={createFormData.password}
                                         onChange={e => setCreateFormData({...createFormData, password: e.target.value})}
                                         className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm"
-                                        placeholder="Dejar en blanco para alta rápida"
+                                        placeholder="Vacío = 0123456789 automática"
                                     />
-                                    <p className="text-[11px] text-slate-400">Si se deja en blanco, el jugador podrá registrar su clave luego.</p>
+                                    <p className="text-[11px] text-slate-400">
+                                        Si se deja en blanco, se creará automáticamente con la clave <strong>0123456789</strong> y al jugador le aparecerá un aviso para cambiarla.
+                                    </p>
                                 </div>
 
                                 {createError && (

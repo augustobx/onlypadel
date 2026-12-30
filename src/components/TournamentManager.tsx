@@ -16,6 +16,7 @@ import TournamentZonesView from './TournamentZonesView';
 import TournamentBracketView from './TournamentBracketView';
 import TournamentWizardModal from './TournamentWizardModal';
 import TournamentMetaEditorCard from './TournamentMetaEditorCard';
+import PublishTournamentCommunityModal from './PublishTournamentCommunityModal';
 import { Trash2, Zap, Users, Settings, LayoutGrid, Trophy, PlayCircle, MonitorPlay, Bot, Edit2, Check, X, Clock } from 'lucide-react';
 import type { TournamentView } from '@/lib/tournaments/types';
 
@@ -159,11 +160,14 @@ export default function TournamentManager({ tournament }: { tournament: Tourname
             </button>
           ))}
         </div>
-        <Link href="/tv" target="_blank">
-          <Button variant="outline" className="bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800/50 dark:text-blue-400 whitespace-nowrap">
-            <MonitorPlay className="w-4 h-4 mr-2" /> Pantalla TV
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <PublishTournamentCommunityModal tournament={tournament} />
+          <Link href="/tv" target="_blank">
+            <Button variant="outline" className="bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800/50 dark:text-blue-400 whitespace-nowrap">
+              <MonitorPlay className="w-4 h-4 mr-2" /> Pantalla TV
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {feedback && (

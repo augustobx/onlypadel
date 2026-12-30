@@ -111,7 +111,7 @@ export default function CommunityFeedTicker({
             </div>
 
             <p className="text-xs text-white/90 truncate font-medium max-w-[210px] sm:max-w-xs">
-              {currentPost.content || "Nueva foto compartida en la comunidad"}
+              {(currentPost.content || "").replace(/\s*\[TORNEO:\/torneos\/[a-zA-Z0-9_-]+\]\s*/g, " ").trim() || "Nueva foto compartida en la comunidad"}
             </p>
           </div>
         </div>

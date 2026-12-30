@@ -5,6 +5,8 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { revalidatePath } from 'next/cache';
 import type { PostType } from '@prisma/client';
 import { createUserNotification } from '@/lib/user-notifications';
+import { hasTenantFeature } from '@/lib/features';
+import { parseTournamentMeta, tournamentMetaKey } from '@/lib/tournaments/meta';
 
 export async function getAdminPosts(params?: {
   page?: number;
@@ -200,6 +202,115 @@ export async function createClubAnnouncement(data: {
   } catch (error) {
     console.error('Error creating club announcement:', error);
     return { success: false, error: error instanceof Error ? error.message : 'No se pudo crear el comunicado del club.' };
+  }
+}
+
+export async function publishTournamentToCommunity(input: {
+  tournamentId: string;
+  customMessage?: string;
+  isPinned?: boolean;
+}) {
+  try {
+    const admin = await requireAdmin();
+
+    const communityEnabled = await hasTenantFeature('community');
+    if (!communityEnabled) {
+      return { success: false, error: 'El módulo de Comunidad no está activado para este club.' };
+    }
+
+    const tournament = await prisma.tournament.findUnique({
+      where: { id: input.tournamentId },
+      include: {
+        categories: {
+          select: { name: true },
+          orderBy: { name: 'asc' },
+        },
+      },
+    });
+
+    if (!tournament) {
+      return { success: false, error: 'Torneo no encontrado.' };
+    }
+
+    const metaRow = await prisma.setting.findFirst({
+      where: { key: tournamentMetaKey(tournament.id) },
+      select: { value: true },
+    });
+    const meta = parseTournamentMeta(metaRow?.value);
+
+    const fmtDate = (d: Date) =>
+      new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short' }).format(new Date(d));
+
+    const dateRange = `${fmtDate(tournament.startDate)} al ${fmtDate(tournament.endDate)}`;
+    const categoriesText = tournament.categories.map((c) => c.name).join(' · ');
+    const feeNum = Number(tournament.entryFee || 0);
+
+    const defaultLines = [
+      `🏆 ¡Nuevo Torneo: ${tournament.name}!`,
+      meta.subtitle ? meta.subtitle : null,
+      `📅 Fecha: ${dateRange}`,
+      categoriesText ? `🎾 Categorías: ${categoriesText}` : null,
+      feeNum > 0 ? `💰 Inscripción: $${feeNum.toLocaleString('es-AR')} por pareja` : null,
+      meta.prizeFirst ? `🥇 1° Puesto: ${meta.prizeFirst}` : null,
+      meta.prizeSecond ? `🥈 2° Puesto: ${meta.prizeSecond}` : null,
+      meta.location ? `📍 Sede: ${meta.location}` : null,
+      meta.registrationDeadline ? `⏰ Cierre: ${meta.registrationDeadline}` : null,
+      '',
+      '¡Anotate con tu pareja desde el botón de abajo! 👇',
+    ].filter((line): line is string => line !== null);
+
+    const bodyText = (input.customMessage || '').trim() || defaultLines.join('\n');
+    const tournamentTag = `[TORNEO:/torneos/${tournament.id}]`;
+    const finalContent = bodyText.includes(tournamentTag)
+      ? bodyText
+      : `${bodyText}\n\n${tournamentTag}`;
+
+    const rawCover = meta.coverImage?.trim() || '';
+    const cleanImageUrl =
+      rawCover && /^(https?:\/\/|\/)/i.test(rawCover) && rawCover.length <= 500 ? rawCover : null;
+
+    const post = await prisma.post.create({
+      data: {
+        authorId: admin.userId,
+        type: 'CLUB_ANNOUNCEMENT',
+        content: finalContent,
+        imageUrl: cleanImageUrl,
+        isPinned: input.isPinned ?? true,
+        isActive: true,
+      },
+    });
+
+    // Notificar a los jugadores activos con enlace directo al torneo
+    try {
+      const players = await prisma.user.findMany({
+        where: { role: 'PLAYER', isActive: true, NOT: { phone: 'DUMMY_PLAZA' } },
+        select: { id: true },
+        take: 150,
+      });
+      for (const p of players) {
+        await createUserNotification({
+          userId: p.id,
+          type: 'CLUB_ANNOUNCEMENT',
+          title: `🏆 ${tournament.name}`,
+          body: meta.subtitle || `¡Ya está publicado en la comunidad! Fecha: ${dateRange}.`,
+          linkUrl: `/torneos/${tournament.id}`,
+        });
+      }
+    } catch (e) {
+      console.error('Error sending tournament community notifications:', e);
+    }
+
+    revalidatePath('/comunidad');
+    revalidatePath('/admin/comunidad');
+    revalidatePath('/torneos');
+
+    return { success: true, postId: post.id };
+  } catch (error) {
+    console.error('Error publishing tournament to community:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'No se pudo publicar el torneo en la comunidad.',
+    };
   }
 }
 

@@ -9,6 +9,7 @@ import bcrypt from 'bcryptjs';
 import { compareStandings, createFirstRoundSlots, createSeededKnockoutSlots, distributeTeamsToZones, parseScore, validateScore, mirrorScore, type ZoneDistributionMode } from '@/lib/tournaments/rules';
 import { validatePairCategory, normalizeCategory, CATEGORY_RANKS } from '@/lib/tournaments/category-rules';
 import { normalizePhoneForWhatsApp } from '@/lib/whatsapp/notifications';
+import { AUTO_DEFAULT_PASSWORD } from '@/lib/default-password';
 import { Prisma } from '@prisma/client';
 
 // ============================================================
@@ -1642,9 +1643,11 @@ export async function createDirectTeamInGroup(params: {
   categoryId: string;
   groupId: string;
   teamName?: string;
+  player1UserId?: string;
   player1Name: string;
   player1Phone: string;
   player1Category: string;
+  player2UserId?: string;
   player2Name: string;
   player2Phone: string;
   player2Category: string;
@@ -1655,30 +1658,32 @@ export async function createDirectTeamInGroup(params: {
       categoryId,
       groupId,
       teamName,
+      player1UserId,
       player1Name,
       player1Phone,
       player1Category,
+      player2UserId,
       player2Name,
       player2Phone,
       player2Category,
     } = params;
 
     const p1Name = player1Name?.trim();
-    const p1Phone = normalizePhoneForWhatsApp(player1Phone);
+    const p1Phone = player1Phone ? normalizePhoneForWhatsApp(player1Phone) : '';
     const p1Cat = player1Category?.trim();
 
     const p2Name = player2Name?.trim();
-    const p2Phone = normalizePhoneForWhatsApp(player2Phone);
+    const p2Phone = player2Phone ? normalizePhoneForWhatsApp(player2Phone) : '';
     const p2Cat = player2Category?.trim();
 
-    if (!p1Name || !p1Phone || !p1Cat) {
+    if (!p1Name || (!p1Phone && !player1UserId) || !p1Cat) {
       return { success: false, error: 'Datos incompletos para el Jugador 1' };
     }
-    if (!p2Name || !p2Phone || !p2Cat) {
+    if (!p2Name || (!p2Phone && !player2UserId) || !p2Cat) {
       return { success: false, error: 'Datos incompletos para el Jugador 2' };
     }
-    if (p1Phone === p2Phone) {
-      return { success: false, error: 'Los jugadores deben tener números de teléfono diferentes' };
+    if ((player1UserId && player2UserId && player1UserId === player2UserId) || (p1Phone && p2Phone && p1Phone === p2Phone)) {
+      return { success: false, error: 'Los dos jugadores deben ser personas diferentes' };
     }
 
     // Buscar categoría para validar reglas
@@ -1700,17 +1705,22 @@ export async function createDirectTeamInGroup(params: {
       return { success: false, error: validation.error || 'La pareja no cumple los requisitos de categoría' };
     }
 
-    const defaultPasswordHash = await bcrypt.hash('12345678', 10);
+    const defaultPasswordHash = await bcrypt.hash(AUTO_DEFAULT_PASSWORD, 10);
 
-    // Buscar o crear Jugador 1 con clave temporal 12345678
-    let u1 = await prisma.user.findFirst({
-      where: { OR: [{ phone: p1Phone }, { phone: player1Phone.trim() }] }
-    });
+    // Buscar o crear Jugador 1 con clave automática 0123456789
+    let u1 = player1UserId
+      ? await prisma.user.findUnique({ where: { id: player1UserId } })
+      : null;
+    if (!u1 && p1Phone) {
+      u1 = await prisma.user.findFirst({
+        where: { OR: [{ phone: p1Phone }, { phone: player1Phone.trim() }] }
+      });
+    }
     if (!u1) {
       u1 = await prisma.user.create({
         data: {
           name: p1Name,
-          phone: p1Phone,
+          phone: p1Phone || null,
           category: p1Cat,
           password: defaultPasswordHash,
           role: 'PLAYER',
@@ -1720,15 +1730,20 @@ export async function createDirectTeamInGroup(params: {
       await prisma.user.update({ where: { id: u1.id }, data: { category: p1Cat } });
     }
 
-    // Buscar o crear Jugador 2 con clave temporal 12345678
-    let u2 = await prisma.user.findFirst({
-      where: { OR: [{ phone: p2Phone }, { phone: player2Phone.trim() }] }
-    });
+    // Buscar o crear Jugador 2 con clave automática 0123456789
+    let u2 = player2UserId
+      ? await prisma.user.findUnique({ where: { id: player2UserId } })
+      : null;
+    if (!u2 && p2Phone) {
+      u2 = await prisma.user.findFirst({
+        where: { OR: [{ phone: p2Phone }, { phone: player2Phone.trim() }] }
+      });
+    }
     if (!u2) {
       u2 = await prisma.user.create({
         data: {
           name: p2Name,
-          phone: p2Phone,
+          phone: p2Phone || null,
           category: p2Cat,
           password: defaultPasswordHash,
           role: 'PLAYER',
@@ -1738,7 +1753,12 @@ export async function createDirectTeamInGroup(params: {
       await prisma.user.update({ where: { id: u2.id }, data: { category: p2Cat } });
     }
 
+    if (u1.id === u2.id) {
+      return { success: false, error: 'Los dos jugadores deben ser personas diferentes' };
+    }
+
     // Verificar que ninguno de los dos jugadores esté ya inscripto en otra pareja de esta categoría
+    const checkPhones = [p1Phone, p2Phone].filter(Boolean);
     const existingPlayerTeam = await prisma.tournamentTeam.findFirst({
       where: {
         categoryId,
@@ -1748,8 +1768,7 @@ export async function createDirectTeamInGroup(params: {
           { player2Id: u1.id },
           { player1Id: u2.id },
           { player2Id: u2.id },
-          { phone1: { in: [p1Phone, p2Phone] } },
-          { phone2: { in: [p1Phone, p2Phone] } },
+          ...(checkPhones.length > 0 ? [{ phone1: { in: checkPhones } }, { phone2: { in: checkPhones } }] : []),
         ]
       }
     });

@@ -14,13 +14,34 @@ export interface AdminPlayer {
   category?: string | null;
 }
 
+export interface SuggestedAdminPlayer extends AdminPlayer {
+  badge?: string;
+  subtitle?: string;
+}
+
 interface AdminPlayerPickerProps {
   selectedPlayer: AdminPlayer | null;
   onSelect: (player: AdminPlayer | null) => void;
   required?: boolean;
+  label?: string;
+  placeholder?: string;
+  excludeUserId?: string;
+  suggestedPlayers?: SuggestedAdminPlayer[];
+  suggestedLabel?: string;
+  loadingSuggestions?: boolean;
 }
 
-export default function AdminPlayerPicker({ selectedPlayer, onSelect, required = true }: AdminPlayerPickerProps) {
+export default function AdminPlayerPicker({
+  selectedPlayer,
+  onSelect,
+  required = true,
+  label = '👤 Cliente / Jugador',
+  placeholder = 'Buscar por Nombre, Apellido, DNI o WhatsApp...',
+  excludeUserId,
+  suggestedPlayers,
+  suggestedLabel = '🤝 Últimos compañeros en torneos',
+  loadingSuggestions = false,
+}: AdminPlayerPickerProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AdminPlayer[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -51,7 +72,8 @@ export default function AdminPlayerPicker({ selectedPlayer, onSelect, required =
       setIsSearching(true);
       const res = await searchAdminPlayers(query);
       if (res.success && res.data) {
-        setResults(res.data as AdminPlayer[]);
+        const list = (res.data as AdminPlayer[]).filter((p) => !excludeUserId || p.id !== excludeUserId);
+        setResults(list);
         setIsDropdownOpen(true);
       }
       setIsSearching(false);
@@ -127,7 +149,7 @@ export default function AdminPlayerPicker({ selectedPlayer, onSelect, required =
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-          <span>👤 Cliente / Jugador</span>
+          <span>{label}</span>
           {required && <span className="text-red-500 font-black">*</span>}
         </label>
         {!selectedPlayer && (
@@ -179,7 +201,7 @@ export default function AdminPlayerPicker({ selectedPlayer, onSelect, required =
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Buscar por Nombre, DNI o WhatsApp..."
+              placeholder={placeholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => {
@@ -241,6 +263,55 @@ export default function AdminPlayerPicker({ selectedPlayer, onSelect, required =
                   >
                     <UserPlus className="w-3.5 h-3.5" /> Registrar nuevo cliente
                   </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Sugerencias rápidas (ej: últimos compañeros de torneos) */}
+          {(loadingSuggestions || (suggestedPlayers && suggestedPlayers.length > 0)) && (
+            <div className="mt-2 p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/70 dark:border-amber-800/40 space-y-2">
+              <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span>{suggestedLabel}</span>
+              </div>
+              {loadingSuggestions ? (
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 py-1">
+                  <Loader2 className="w-3 h-3 animate-spin" /> Buscando compañeros habituales...
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedPlayers!
+                    .filter((p) => !excludeUserId || p.id !== excludeUserId)
+                    .map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleSelect(p)}
+                        className="group text-left px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 hover:border-emerald-500 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 transition-all shadow-2xs"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-black text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
+                            {p.name} {p.lastName || ''}
+                          </span>
+                          {p.category && (
+                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                              {p.category}
+                            </span>
+                          )}
+                          {p.badge && (
+                            <span className="text-[9px] font-bold text-slate-400">
+                              {p.badge}
+                            </span>
+                          )}
+                        </div>
+                        {p.subtitle && (
+                          <div className="text-[10px] text-slate-400 truncate max-w-[200px]">
+                            {p.subtitle}
+                          </div>
+                        )}
+                      </button>
+                    ))}
                 </div>
               )}
             </div>
@@ -350,9 +421,9 @@ export default function AdminPlayerPicker({ selectedPlayer, onSelect, required =
                 </select>
               </div>
 
-              {/* Nota de Clave 12345678 */}
+              {/* Nota de Clave 0123456789 */}
               <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 text-[11px] text-blue-700 dark:text-blue-300">
-                🔑 Se creará automáticamente la cuenta con la clave inicial <strong>12345678</strong> para que el jugador ingrese a la App.
+                🔑 Se creará automáticamente la cuenta con la clave inicial <strong>0123456789</strong>. Al ingresar, el jugador recibirá un aviso para cambiarla por una más segura.
               </div>
 
               <div className="flex gap-2 pt-2">

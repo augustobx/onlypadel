@@ -556,8 +556,8 @@ export default function AdminCommunityClient({
                   </div>
 
                   {/* Contenido */}
-                  <p className="text-xs text-slate-700 dark:text-slate-300">
-                    {post.content}
+                  <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                    {post.content.replace(/\n*\[TORNEO:\/torneos\/[a-zA-Z0-9_-]+\]\s*/g, "").trim()}
                   </p>
 
                   {/* Imagen */}

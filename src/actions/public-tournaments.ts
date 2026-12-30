@@ -10,14 +10,16 @@ import bcrypt from 'bcryptjs';
 import { validatePairCategory } from '@/lib/tournaments/category-rules';
 import { sendAdminPushNotification } from '@/lib/push';
 import { EMPTY_TOURNAMENT_META, parseTournamentMeta, tournamentMetaKey, type TournamentMeta } from '@/lib/tournaments/meta';
+import { AUTO_DEFAULT_PASSWORD } from '@/lib/default-password';
 
 const registrationSchema = z.object({
   teamId: z.string().optional().nullable().or(z.literal('')),
   teamName: z.string().trim().max(100).optional().nullable().or(z.literal('')),
+  player1UserId: z.string().optional().nullable().or(z.literal('')),
   player1Name: z.string().trim().min(2).max(100),
   player1LastName: z.string().trim().max(100).optional().nullable().or(z.literal('')),
   player1Dni: z.string().trim().max(30).optional().nullable().or(z.literal('')),
-  player1Phone: z.string().trim().min(6).max(30),
+  player1Phone: z.string().trim().max(30).optional().nullable().or(z.literal('')),
   player2Name: z.string().trim().min(2).max(100),
   player2LastName: z.string().trim().max(100).optional().nullable().or(z.literal('')),
   player2Dni: z.string().trim().max(30).optional().nullable().or(z.literal('')),
@@ -25,9 +27,11 @@ const registrationSchema = z.object({
   player2UserId: z.string().optional().nullable().or(z.literal('')),
   player2Category: z.string().optional().nullable().or(z.literal('')),
   preferredGroupId: z.string().optional().nullable().or(z.literal('')),
+}).refine((data) => Boolean((data.player1UserId && data.player1UserId.length > 0) || (data.player1Phone && data.player1Phone.trim().length >= 6)), {
+  message: 'Ingresá el teléfono del primer jugador',
 }).refine((data) => Boolean((data.player2UserId && data.player2UserId.length > 0) || (data.player2Phone && data.player2Phone.trim().length >= 6)), {
   message: 'Ingresá el teléfono del segundo jugador',
-}).refine((data) => !data.player2Phone || data.player2Phone.trim().length === 0 || normalizePhoneForWhatsApp(data.player1Phone) !== normalizePhoneForWhatsApp(data.player2Phone), {
+}).refine((data) => !data.player1Phone || !data.player2Phone || data.player1Phone.trim().length === 0 || data.player2Phone.trim().length === 0 || normalizePhoneForWhatsApp(data.player1Phone) !== normalizePhoneForWhatsApp(data.player2Phone), {
   message: 'Los dos jugadores deben tener teléfonos diferentes',
 });
 
@@ -255,7 +259,18 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
     const tournamentMeta = parseTournamentMeta(metaRow?.value);
     const isOpenRegistration = tournamentMeta.registrationMode === 'OPEN_REGISTRATION';
 
-    const phone1 = normalizePhoneForWhatsApp(data.player1Phone);
+    const selectedPlayer1 = isAdmin && data.player1UserId && data.player1UserId.length > 0 ? await prisma.user.findFirst({
+      where: { id: data.player1UserId, role: 'PLAYER', isActive: true },
+    }) : null;
+    if (isAdmin && data.player1UserId && data.player1UserId.length > 0 && !selectedPlayer1) {
+      return { success: false, error: 'El primer jugador seleccionado ya no está disponible' };
+    }
+
+    const phone1 = selectedPlayer1?.phone
+      ? normalizePhoneForWhatsApp(selectedPlayer1.phone)
+      : data.player1Phone
+        ? normalizePhoneForWhatsApp(data.player1Phone)
+        : '';
     const selectedPlayer2 = data.player2UserId && data.player2UserId.length > 0 ? await prisma.user.findFirst({
       where: { id: data.player2UserId, role: 'PLAYER', isActive: true },
     }) : null;
@@ -273,7 +288,7 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
     if (phone1 === phone2 && phone1) return { success: false, error: 'Los dos jugadores deben ser personas diferentes con teléfonos distintos' };
 
     // Pre-hash password OUTSIDE the transaction to avoid timeout (bcrypt is CPU-expensive)
-    const defaultPasswordHash = await bcrypt.hash('12345678', 10);
+    const defaultPasswordHash = await bcrypt.hash(AUTO_DEFAULT_PASSWORD, 10);
 
     const teamId = await prisma.$transaction(async (tx) => {
       // Validar duplicados si hay teléfono definido
@@ -346,7 +361,10 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
       // --- JUGADOR 1 ---
       const p1Dni = data.player1Dni?.trim() || null;
       let p1 = null;
-      if (p1Dni) {
+      if (selectedPlayer1) {
+        p1 = await tx.user.findUnique({ where: { id: selectedPlayer1.id } });
+      }
+      if (!p1 && p1Dni) {
         p1 = await tx.user.findFirst({ where: { dni: p1Dni } });
       }
       if (!p1 && phone1) {
@@ -354,8 +372,8 @@ export async function registerTeam(tournamentId: string, categoryId: string, inp
           where: {
             OR: [
               { phone: phone1 },
-              { phone: data.player1Phone },
-              { phone: data.player1Phone.replace(/\D/g, '') }
+              { phone: data.player1Phone || '' },
+              { phone: (data.player1Phone || '').replace(/\D/g, '') }
             ]
           }
         });

@@ -23,6 +23,7 @@ import {
   validateScore,
 } from '@/lib/tournaments/rules';
 import type { TournamentMatchView, TournamentView } from '@/lib/tournaments/types';
+import PublishTournamentCommunityModal from '@/components/PublishTournamentCommunityModal';
 
 function teamLabel(team?: {
   name?: string | null;
@@ -232,6 +233,7 @@ export default function MobileTournamentDetail({ tournament }: { tournament: Tou
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          <PublishTournamentCommunityModal tournament={tournament} iconOnly />
           <Link href="/tv" target="_blank" className="p-2 rounded-xl bg-card border border-border text-blue-500">
             <MonitorPlay className="w-4 h-4" />
           </Link>

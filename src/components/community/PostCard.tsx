@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Heart, MessageCircle, Trash2, Pin, Megaphone, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { Heart, MessageCircle, Trash2, Pin, Megaphone, Trophy, ArrowRight } from "lucide-react";
 import { toggleLike, deletePost } from "@/actions/community-feed";
 import PostComments from "@/components/community/PostComments";
 import { formatDistanceToNow } from "date-fns";
@@ -43,6 +44,13 @@ export default function PostCard({
   const isOwner = currentUserId === post.author.id;
   const authorName = `${post.author.name || ""} ${post.author.lastName || ""}`.trim();
   const initial = (post.author.name || "?")[0].toUpperCase();
+
+  // Detectar enlace embebido a un torneo: [TORNEO:/torneos/<id>]
+  const tournamentMatch = post.content.match(/\[TORNEO:(\/torneos\/[a-zA-Z0-9_-]+)\]/);
+  const tournamentUrl = tournamentMatch ? tournamentMatch[1] : null;
+  const displayContent = post.content
+    .replace(/\n*\[TORNEO:\/torneos\/[a-zA-Z0-9_-]+\]\s*/g, "")
+    .trim();
 
   const timeAgo = formatDistanceToNow(new Date(post.createdAt), {
     addSuffix: true,
@@ -156,7 +164,7 @@ export default function PostCard({
 
         {/* Content */}
         <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
-          {post.content}
+          {displayContent}
         </p>
 
         {/* Image */}
@@ -168,6 +176,20 @@ export default function PostCard({
               className="w-full max-h-96 object-cover"
             />
           </div>
+        )}
+
+        {/* Interactive Tournament CTA */}
+        {tournamentUrl && (
+          <Link
+            href={tournamentUrl}
+            className="mt-3.5 flex items-center justify-between gap-3 p-3.5 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-secondary,var(--color-primary))] text-[var(--color-primary-foreground,#ffffff)] font-black text-xs sm:text-sm shadow-md hover:opacity-95 active:scale-[0.99] transition-all"
+          >
+            <span className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 shrink-0" />
+              Ver Torneo, Info e Inscripción
+            </span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
+          </Link>
         )}
       </div>
 

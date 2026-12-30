@@ -5,6 +5,7 @@ import { Geist, Geist_Mono, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/
 import '@/app/globals.css';
 import ConnectivityStatus from '@/components/ConnectivityStatus';
 import PasskeyEnrollmentPrompt from '@/components/PasskeyEnrollmentPrompt';
+import AutoPasswordChangePrompt from '@/components/AutoPasswordChangePrompt';
 import { getTenantBranding } from '@/lib/branding';
 import { buildThemeCssVars } from '@/lib/color';
 
@@ -64,6 +65,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[var(--background,#f8fafc)] text-[var(--foreground,#0f172a)]">
         <ConnectivityStatus />
+        <AutoPasswordChangePrompt clubName={branding.clubName} />
         <PasskeyEnrollmentPrompt clubName={branding.clubName} />
         {children}
       </body>

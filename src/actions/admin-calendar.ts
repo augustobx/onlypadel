@@ -9,6 +9,7 @@ import { PENDING_BOOKING_TTL_MS } from '@/lib/bookings/constants';
 import { publishReleasedShift, removeReleasedShift } from '@/actions/released-shifts';
 import bcrypt from 'bcryptjs';
 import { normalizePhoneNumber } from '@/lib/phone';
+import { AUTO_DEFAULT_PASSWORD } from '@/lib/default-password';
 import { VALID_CATEGORIES } from '@/lib/tournaments/category-rules';
 import { findOverlappingClubClass, getActiveClubClassesForCourtDay } from '@/lib/classes/availability';
 import { doesSlotMinutesOverlapClass } from '@/lib/classes/schedule';
@@ -247,7 +248,7 @@ export async function getAdminCalendarWeekData(courtId: string, weekStartStr: st
     }
 }
 
-// Buscar clientes registrados para asignación de turnos
+// Buscar clientes registrados para asignación de turnos y torneos
 export async function searchAdminPlayers(query: string) {
     try {
         await requireAdmin();
@@ -256,18 +257,34 @@ export async function searchAdminPlayers(query: string) {
 
         const cleanPhone = normalizePhoneNumber(trimmed);
         const cleanDni = trimmed.replace(/\D/g, '');
+        const words = trimmed.split(/\s+/).filter((w) => w.length >= 2);
+
+        const orFilters: any[] = [
+            { name: { contains: trimmed } },
+            { lastName: { contains: trimmed } },
+            ...(cleanDni ? [{ dni: { contains: cleanDni } }] : []),
+            ...(cleanPhone ? [{ phone: { contains: cleanPhone } }] : []),
+            { phone: { contains: trimmed } },
+        ];
+
+        // Soportar búsqueda por "Nombre Apellido" o "Apellido Nombre"
+        if (words.length >= 2) {
+            orFilters.push({
+                AND: words.slice(0, 3).map((word) => ({
+                    OR: [
+                        { name: { contains: word } },
+                        { lastName: { contains: word } },
+                    ],
+                })),
+            });
+        }
 
         const users = await prisma.user.findMany({
             where: {
                 role: 'PLAYER',
                 isActive: true,
-                OR: [
-                    { name: { contains: trimmed } },
-                    { lastName: { contains: trimmed } },
-                    ...(cleanDni ? [{ dni: { contains: cleanDni } }] : []),
-                    ...(cleanPhone ? [{ phone: { contains: cleanPhone } }] : []),
-                    { phone: { contains: trimmed } },
-                ]
+                NOT: { phone: 'DUMMY_PLAZA' },
+                OR: orFilters,
             },
             take: 15,
             select: {
@@ -278,7 +295,7 @@ export async function searchAdminPlayers(query: string) {
                 dni: true,
                 category: true,
             },
-            orderBy: { name: 'asc' }
+            orderBy: [{ name: 'asc' }, { lastName: 'asc' }]
         });
 
         return { success: true, data: users };
@@ -288,7 +305,108 @@ export async function searchAdminPlayers(query: string) {
     }
 }
 
-// Registrar nuevo cliente desde el panel admin con clave temporal 12345678 y categoría obligatoria
+export interface RecentTournamentPartner {
+    id: string;
+    name: string;
+    lastName?: string | null;
+    phone?: string | null;
+    dni?: string | null;
+    category?: string | null;
+    tournamentsCount: number;
+    lastTournamentName: string;
+    lastCategoryName: string;
+}
+
+// Obtener las últimas personas con las que un jugador disputó torneos
+export async function getRecentTournamentPartners(playerId: string): Promise<{
+    success: boolean;
+    data?: RecentTournamentPartner[];
+    error?: string;
+}> {
+    try {
+        await requireAdmin();
+        if (!playerId) return { success: true, data: [] };
+
+        const teams = await prisma.tournamentTeam.findMany({
+            where: {
+                NOT: { player1: { phone: 'DUMMY_PLAZA' } },
+                OR: [
+                    { player1Id: playerId },
+                    { player2Id: playerId },
+                ],
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 30,
+            include: {
+                player1: {
+                    select: {
+                        id: true,
+                        name: true,
+                        lastName: true,
+                        phone: true,
+                        dni: true,
+                        category: true,
+                        isActive: true,
+                    },
+                },
+                player2: {
+                    select: {
+                        id: true,
+                        name: true,
+                        lastName: true,
+                        phone: true,
+                        dni: true,
+                        category: true,
+                        isActive: true,
+                    },
+                },
+                category: {
+                    select: {
+                        name: true,
+                        tournament: {
+                            select: { name: true },
+                        },
+                    },
+                },
+            },
+        });
+
+        const partnerMap = new Map<string, RecentTournamentPartner>();
+
+        for (const team of teams) {
+            const partner = team.player1Id === playerId ? team.player2 : team.player1;
+            if (!partner || !partner.id || partner.id === playerId) continue;
+            if (partner.isActive === false || partner.phone === 'DUMMY_PLAZA') continue;
+
+            const existing = partnerMap.get(partner.id);
+            if (existing) {
+                existing.tournamentsCount += 1;
+            } else {
+                partnerMap.set(partner.id, {
+                    id: partner.id,
+                    name: partner.name || 'Jugador',
+                    lastName: partner.lastName,
+                    phone: partner.phone,
+                    dni: partner.dni,
+                    category: partner.category,
+                    tournamentsCount: 1,
+                    lastTournamentName: team.category?.tournament?.name || 'Torneo anterior',
+                    lastCategoryName: team.category?.name || '',
+                });
+            }
+        }
+
+        return {
+            success: true,
+            data: Array.from(partnerMap.values()).slice(0, 6),
+        };
+    } catch (error) {
+        console.error('getRecentTournamentPartners error:', error);
+        return { success: false, data: [], error: 'Error al obtener compañeros recientes.' };
+    }
+}
+
+// Registrar nuevo cliente desde el panel admin con clave temporal 0123456789 y categoría obligatoria
 export async function registerPlayerFromAdmin(data: {
     name: string;
     lastName?: string;
@@ -347,8 +465,8 @@ export async function registerPlayerFromAdmin(data: {
             return { success: true, data: updated, isExisting: true };
         }
 
-        // Cuenta nueva generada automáticamente con clave 12345678
-        const hashedPassword = await bcrypt.hash('12345678', 10);
+        // Cuenta nueva generada automáticamente con clave 0123456789
+        const hashedPassword = await bcrypt.hash(AUTO_DEFAULT_PASSWORD, 10);
         const user = await prisma.user.create({
             data: {
                 name,

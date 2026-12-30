@@ -9,6 +9,7 @@ import { requireTenantFeature } from "@/lib/features";
 import { normalizePhoneNumber } from "@/lib/phone";
 
 import { VALID_CATEGORIES } from "@/lib/tournaments/category-rules";
+import { AUTO_DEFAULT_PASSWORD, AUTO_DEFAULT_PASSWORDS } from "@/lib/default-password";
 
 export async function checkRegistrationDni(dni: string) {
     await requireTenantFeature('users');
@@ -271,5 +272,66 @@ export async function getUserSession() {
     } catch (error) {
         console.error("Session error:", error);
         return null;
+    }
+}
+
+export async function getAutoPasswordPromptState() {
+    try {
+        const userId = await readUserSessionId();
+        if (!userId) return { shouldPrompt: false as const };
+
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { password: true, role: true, isActive: true },
+        });
+
+        if (!user || !user.password || user.role !== "PLAYER" || user.isActive === false) {
+            return { shouldPrompt: false as const };
+        }
+
+        for (const candidate of AUTO_DEFAULT_PASSWORDS) {
+            if (await bcrypt.compare(candidate, user.password)) {
+                return { shouldPrompt: true as const };
+            }
+        }
+
+        return { shouldPrompt: false as const };
+    } catch (error) {
+        console.error("getAutoPasswordPromptState error:", error);
+        return { shouldPrompt: false as const };
+    }
+}
+
+export async function changeAutoPassword(newPassword: string, confirmPassword: string) {
+    try {
+        const userId = await readUserSessionId();
+        if (!userId) {
+            return { success: false as const, error: "Tu sesión venció. Iniciá sesión nuevamente." };
+        }
+
+        const cleanNew = (newPassword || "").trim();
+        const cleanConfirm = (confirmPassword || "").trim();
+
+        if (cleanNew.length < 6) {
+            return { success: false as const, error: "La nueva contraseña debe tener al menos 6 caracteres." };
+        }
+        if (cleanNew !== cleanConfirm) {
+            return { success: false as const, error: "Las contraseñas no coinciden." };
+        }
+        if ((AUTO_DEFAULT_PASSWORDS as readonly string[]).includes(cleanNew) || cleanNew === AUTO_DEFAULT_PASSWORD) {
+            return { success: false as const, error: "Elegí una contraseña diferente a la clave automática." };
+        }
+
+        const hashedPassword = await bcrypt.hash(cleanNew, 10);
+        await prisma.user.update({
+            where: { id: userId },
+            data: { password: hashedPassword },
+        });
+
+        revalidatePath("/perfil");
+        return { success: true as const };
+    } catch (error) {
+        console.error("changeAutoPassword error:", error);
+        return { success: false as const, error: "No se pudo actualizar la contraseña." };
     }
 }

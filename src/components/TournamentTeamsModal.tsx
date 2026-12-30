@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,8 +13,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { registerTeam } from '@/actions/public-tournaments';
 import { deleteTeam, toggleTeamPaid } from '@/actions/tournament-engine';
+import { getRecentTournamentPartners, type RecentTournamentPartner } from '@/actions/admin-calendar';
+import AdminPlayerPicker, { type AdminPlayer } from '@/components/AdminPlayerPicker';
 import { useRouter } from 'next/navigation';
-import { Users, Trash2, DollarSign, UserPlus, Sparkles } from 'lucide-react';
+import { Users, Trash2, DollarSign, UserPlus } from 'lucide-react';
 import type { TournamentCategoryView } from '@/lib/tournaments/types';
 
 export default function TournamentTeamsModal({ category, tournamentId }: { category: TournamentCategoryView; tournamentId: string }) {
@@ -23,47 +25,71 @@ export default function TournamentTeamsModal({ category, tournamentId }: { categ
   const [loadingPaid, setLoadingPaid] = useState<string | null>(null);
   const router = useRouter();
 
-  const [formData, setFormData] = useState({
-    teamId: '',
-    teamName: '',
-    player1Name: '',
-    player1LastName: '',
-    player1Dni: '',
-    player1Phone: '',
-    player2Name: '',
-    player2LastName: '',
-    player2Dni: '',
-    player2Phone: '',
-  });
+  const [teamId, setTeamId] = useState('');
+  const [teamName, setTeamName] = useState('');
+  const [player1, setPlayer1] = useState<AdminPlayer | null>(null);
+  const [player2, setPlayer2] = useState<AdminPlayer | null>(null);
+  const [recentPartners, setRecentPartners] = useState<RecentTournamentPartner[]>([]);
+  const [loadingPartners, setLoadingPartners] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!player1?.id) {
+      setRecentPartners([]);
+      return;
+    }
+    setLoadingPartners(true);
+    void (async () => {
+      const res = await getRecentTournamentPartners(player1.id);
+      if (!cancelled) {
+        setRecentPartners(res.success && res.data ? res.data : []);
+        setLoadingPartners(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [player1?.id]);
 
   const realTeams = (category.teams || []).filter(t => t.player1?.phone !== 'DUMMY_PLAZA');
   const dummySlots = (category.teams || []).filter(t => t.player1?.phone === 'DUMMY_PLAZA');
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.player1Name || !formData.player1Phone || !formData.player2Name || !formData.player2Phone) return;
+    if (!player1 || !player2) {
+      alert('Seleccioná ambos jugadores para armar la pareja.');
+      return;
+    }
+    if (player1.id === player2.id) {
+      alert('Los dos jugadores deben ser personas diferentes.');
+      return;
+    }
     setLoading(true);
     const result = await registerTeam(tournamentId, category.id, {
-      ...formData,
-      teamId: formData.teamId && formData.teamId.length > 0 ? formData.teamId : undefined,
+      teamId: teamId && teamId.length > 0 ? teamId : undefined,
+      teamName: teamName.trim() || undefined,
+      player1UserId: player1.id,
+      player1Name: player1.name,
+      player1LastName: player1.lastName || '',
+      player1Dni: player1.dni || '',
+      player1Phone: player1.phone || '',
+      player2UserId: player2.id,
+      player2Name: player2.name,
+      player2LastName: player2.lastName || '',
+      player2Dni: player2.dni || '',
+      player2Phone: player2.phone || '',
+      player2Category: player2.category || category.baseCategory || '8va',
     });
     if (!result.success) {
       alert(result.error || 'No se pudo agregar la pareja');
       setLoading(false);
       return;
     }
-    setFormData({
-      teamId: '',
-      teamName: '',
-      player1Name: '',
-      player1LastName: '',
-      player1Dni: '',
-      player1Phone: '',
-      player2Name: '',
-      player2LastName: '',
-      player2Dni: '',
-      player2Phone: '',
-    });
+    setTeamId('');
+    setTeamName('');
+    setPlayer1(null);
+    setPlayer2(null);
+    setRecentPartners([]);
     setLoading(false);
     router.refresh();
   };
@@ -225,23 +251,23 @@ export default function TournamentTeamsModal({ category, tournamentId }: { categ
             </div>
           )}
 
-          {/* FORMULARIO MANUAL */}
+          {/* FORMULARIO CON BUSCADOR DE PARTICIPANTES Y COMPAÑEROS RECIENTES */}
           <form onSubmit={handleAdd} className="space-y-4 bg-slate-50 dark:bg-slate-900/50 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <h3 className="font-bold text-sm flex items-center gap-1.5 text-slate-900 dark:text-white">
                 <UserPlus className="w-4 h-4 text-emerald-500" />
-                Agregar Pareja Manualmente
+                Agregar Pareja al Torneo
               </h3>
-              <span className="text-[11px] text-slate-400">Si no existen, se crean como usuarios automáticamente</span>
+              <span className="text-[11px] text-slate-400">Buscá por nombre, apellido, DNI o WhatsApp</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Nombre de la Pareja (opcional)</Label>
                 <Input 
-                  value={formData.teamName} 
-                  onChange={e => setFormData({ ...formData, teamName: e.target.value })} 
-                  placeholder="Ej: González / Pérez" 
+                  value={teamName} 
+                  onChange={e => setTeamName(e.target.value)} 
+                  placeholder={player1 && player2 ? `${player1.name} / ${player2.name}` : 'Ej: González / Pérez'} 
                   className="h-10 text-xs sm:text-sm mt-1" 
                 />
               </div>
@@ -250,8 +276,8 @@ export default function TournamentTeamsModal({ category, tournamentId }: { categ
                 <div>
                   <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Plaza o Zona a Ocupar</Label>
                   <select
-                    value={formData.teamId}
-                    onChange={e => setFormData({ ...formData, teamId: e.target.value })}
+                    value={teamId}
+                    onChange={e => setTeamId(e.target.value)}
                     className="w-full h-10 mt-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="">⚡ Asignar automáticamente a la 1ra plaza libre</option>
@@ -269,52 +295,40 @@ export default function TournamentTeamsModal({ category, tournamentId }: { categ
             </div>
 
             {/* J1 */}
-            <div className="p-3.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Jugador 1</span>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <div>
-                  <Label className="text-[11px]">Nombre</Label>
-                  <Input required value={formData.player1Name} onChange={e => setFormData({ ...formData, player1Name: e.target.value })} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <Label className="text-[11px]">Apellido</Label>
-                  <Input value={formData.player1LastName} onChange={e => setFormData({ ...formData, player1LastName: e.target.value })} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <Label className="text-[11px]">DNI</Label>
-                  <Input value={formData.player1Dni} onChange={e => setFormData({ ...formData, player1Dni: e.target.value })} className="h-8 text-xs" placeholder="Sin puntos" />
-                </div>
-                <div>
-                  <Label className="text-[11px]">Teléfono</Label>
-                  <Input required type="tel" value={formData.player1Phone} onChange={e => setFormData({ ...formData, player1Phone: e.target.value })} className="h-8 text-xs" />
-                </div>
-              </div>
+            <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700">
+              <AdminPlayerPicker
+                label="🎾 Jugador 1"
+                selectedPlayer={player1}
+                onSelect={(p) => {
+                  setPlayer1(p);
+                  if (p && player2?.id === p.id) setPlayer2(null);
+                }}
+                excludeUserId={player2?.id}
+              />
             </div>
 
-            {/* J2 */}
-            <div className="p-3.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-              <span className="text-xs font-bold text-blue-600 dark:text-blue-400">Jugador 2</span>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <div>
-                  <Label className="text-[11px]">Nombre</Label>
-                  <Input required value={formData.player2Name} onChange={e => setFormData({ ...formData, player2Name: e.target.value })} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <Label className="text-[11px]">Apellido</Label>
-                  <Input value={formData.player2LastName} onChange={e => setFormData({ ...formData, player2LastName: e.target.value })} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <Label className="text-[11px]">DNI</Label>
-                  <Input value={formData.player2Dni} onChange={e => setFormData({ ...formData, player2Dni: e.target.value })} className="h-8 text-xs" placeholder="Sin puntos" />
-                </div>
-                <div>
-                  <Label className="text-[11px]">Teléfono</Label>
-                  <Input required type="tel" value={formData.player2Phone} onChange={e => setFormData({ ...formData, player2Phone: e.target.value })} className="h-8 text-xs" />
-                </div>
-              </div>
+            {/* J2 con sugerencias de últimos compañeros de torneos de J1 */}
+            <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700">
+              <AdminPlayerPicker
+                label="🎾 Jugador 2 (Compañero)"
+                selectedPlayer={player2}
+                onSelect={setPlayer2}
+                excludeUserId={player1?.id}
+                loadingSuggestions={Boolean(player1) && loadingPartners}
+                suggestedLabel={
+                  player1
+                    ? `Últimos compañeros de ${player1.name} en torneos (clic para elegir)`
+                    : undefined
+                }
+                suggestedPlayers={recentPartners.map((rp) => ({
+                  ...rp,
+                  badge: rp.tournamentsCount > 1 ? `×${rp.tournamentsCount} torneos` : '1 torneo',
+                  subtitle: `Último: ${rp.lastTournamentName}`,
+                }))}
+              />
             </div>
 
-            <Button type="submit" disabled={loading} className="w-full h-10 font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
+            <Button type="submit" disabled={loading || !player1 || !player2} className="w-full h-10 font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl disabled:opacity-50">
               {loading ? 'Guardando pareja...' : 'Agregar Pareja'}
             </Button>
           </form>

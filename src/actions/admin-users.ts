@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { normalizePhoneNumber } from "@/lib/phone";
 import { requireAdmin } from "@/lib/admin-auth";
+import { AUTO_DEFAULT_PASSWORD } from "@/lib/default-password";
 
 export async function checkUserDniAdmin(dni: string) {
     try {
@@ -66,10 +67,8 @@ export async function createUserAdmin(data: {
             return { success: false, error: `Ya existe un jugador registrado con el DNI ${cleanDni} (${existing.name} ${existing.lastName || ''}).` };
         }
 
-        let hashedPassword = null;
-        if (data.password && data.password.trim() !== "") {
-            hashedPassword = await bcrypt.hash(data.password.trim(), 10);
-        }
+        const rawPassword = data.password?.trim() || AUTO_DEFAULT_PASSWORD;
+        const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
         const cleanCategory = data.category?.trim() || null;
 
